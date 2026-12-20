@@ -21,9 +21,10 @@ export function Layout() {
     <div className="min-h-screen pb-24 lg:pb-12">
       <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 md:px-10 md:py-4">
-          <button onClick={() => nav('/')} className="flex items-center gap-2.5" aria-label="Home">
-            <Logo size={38} />
-            <Wordmark className="text-2xl" />
+          <button onClick={() => nav('/')} className="flex items-center gap-3" aria-label="Home">
+            <Logo size={52} className="hidden sm:block" />
+            <Logo size={44} className="sm:hidden" />
+            <Wordmark />
           </button>
           <nav className="mx-auto hidden items-end gap-1 lg:flex">
             {NAV.map((n) => (

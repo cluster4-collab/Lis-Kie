@@ -31,8 +31,8 @@ export function Login() {
     <div className="grid min-h-screen place-items-center bg-gradient-to-b from-[#dff2fc] via-sand to-white px-4 py-10">
       <form onSubmit={submit} className="card w-full max-w-sm space-y-4 p-7">
         <div className="flex flex-col items-center gap-3 pb-2 text-center">
-          <Logo size={96} />
-          <Wordmark className="text-4xl" />
+          <Logo size={112} />
+          <Wordmark size="lg" className="mt-2 items-center" />
           <p className="text-sm text-muted">Our 2027 travels and money, together</p>
         </div>
         <h1 className="display text-3xl font-semibold">{mode === 'in' ? 'Welcome back' : 'Create your account'}</h1>
