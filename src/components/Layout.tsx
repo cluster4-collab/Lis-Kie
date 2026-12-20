@@ -1,6 +1,6 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useState } from 'react'
-import { CalendarDays, Compass, Home, Menu, PiggyBank, Plus, Wallet } from 'lucide-react'
+import { CalendarDays, Compass, Globe2, Home, Menu, PiggyBank, Plus, Wallet } from 'lucide-react'
 import { useData } from '../lib/data'
 import { ExpenseForm } from './forms/ExpenseForm'
 import { Logo, Wordmark } from './Brand'
@@ -11,6 +11,7 @@ const NAV = [
   { to: '/trips', label: 'Trips & stays', short: 'Trips', icon: Compass },
   { to: '/budget', label: 'Budget', icon: PiggyBank },
   { to: '/money', label: 'Money', icon: Wallet },
+  { to: '/days', label: 'Days in country', short: 'Days', icon: Globe2 },
 ]
 
 export function Layout() {
@@ -29,7 +30,7 @@ export function Layout() {
           <nav className="mx-auto hidden items-end gap-1 lg:flex">
             {NAV.map((n) => (
               <NavLink key={n.to} to={n.to} end={n.to === '/'}
-                className={({ isActive }) => `group flex flex-col items-center gap-1 px-4 pt-1 text-sm font-semibold transition ${isActive ? 'text-ink' : 'text-muted hover:text-ink'}`}>
+                className={({ isActive }) => `group flex flex-col items-center gap-1 px-3 pt-1 text-sm xl:px-4 font-semibold transition ${isActive ? 'text-ink' : 'text-muted hover:text-ink'}`}>
                 {({ isActive }) => (<>
                   <n.icon size={22} strokeWidth={isActive ? 2.2 : 1.7} className={isActive ? 'text-rose' : ''} />
                   <span>{n.label}</span>
@@ -52,7 +53,7 @@ export function Layout() {
       <main className="mx-auto max-w-7xl overflow-x-clip px-4 py-6 md:px-10 md:py-10">
         <Outlet />
       </main>
-      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
         {NAV.map((n) => (
           <NavLink key={n.to} to={n.to} end={n.to === '/'}
             className={({ isActive }) => `flex flex-col items-center gap-1 py-2.5 text-[10px] font-semibold ${isActive ? 'text-rose' : 'text-muted'}`}>

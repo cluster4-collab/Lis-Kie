@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useData } from '../../lib/data'
 import type { Trip } from '../../lib/types'
 import { guessPriceKey } from '../../lib/prices'
+import { ZONE_LABEL, ZONE_OPTIONS, autoZone, isZone } from '../../lib/residency'
 import { ErrorText, Field, Modal } from '../ui'
 
 export function TripForm({ onClose, existing, onSaved }: { onClose: () => void; existing?: Trip; onSaved?: () => void }) {
@@ -12,6 +13,7 @@ export function TripForm({ onClose, existing, onSaved }: { onClose: () => void; 
   const [end, setEnd] = useState(existing?.end_date ?? '')
   const [people, setPeople] = useState(existing?.people ?? 2)
   const [priceKey, setPriceKey] = useState(existing?.price_key ?? '')
+  const [zone, setZone] = useState(isZone(existing?.country) ? existing!.country! : '')
   const [notes, setNotes] = useState(existing?.notes ?? '')
   const [cover, setCover] = useState(existing?.cover_image ?? '')
   const [busy, setBusy] = useState(false)
@@ -28,7 +30,7 @@ export function TripForm({ onClose, existing, onSaved }: { onClose: () => void; 
     try {
       await save('trips', {
         id: existing?.id, name: name.trim() || place.trim(), place: place.trim(), start_date: start, end_date: end,
-        people, price_key: effectiveKey || null, notes: notes.trim() || null, cover_image: cover.trim() || null,
+        people, price_key: effectiveKey || null, country: zone || null, notes: notes.trim() || null, cover_image: cover.trim() || null,
       })
       onSaved?.()
       onClose()
@@ -59,6 +61,12 @@ export function TripForm({ onClose, existing, onSaved }: { onClose: () => void; 
             </select>
           </Field>
         </div>
+        <Field label="Counts toward days in">
+          <select className="input" value={zone} onChange={(e) => setZone(e.target.value)}>
+            <option value="">Work it out ({ZONE_LABEL[autoZone({ place, name, price_key: effectiveKey || null })]})</option>
+            {ZONE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+        </Field>
         <Field label="Cover photo link (optional, otherwise we find photos of the place)">
           <input className="input" type="url" value={cover} onChange={(e) => setCover(e.target.value)} />
         </Field>
