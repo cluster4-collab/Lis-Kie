@@ -66,3 +66,20 @@ export function Lightbox({ photos, start, onClose }: { photos: string[]; start: 
     </div>
   )
 }
+
+/** Airbnb-style listing card for a trip. */
+export function TripCard({ trip, subtitle, price, selected, onClick }: { trip: Trip; subtitle: string; price: string; selected?: boolean; onClick?: () => void }) {
+  return (
+    <button onClick={onClick} className="group w-full min-w-0 text-left">
+      <div className={`relative overflow-hidden rounded-2xl ${selected ? 'ring-2 ring-ink ring-offset-2' : ''}`}>
+        <TripThumb trip={trip} className="aspect-[4/3] w-full transition duration-500 group-hover:scale-[1.04]" />
+        {selected && <span className="absolute left-3 top-3 rounded-full bg-white px-3 py-1 text-xs font-bold shadow">Viewing</span>}
+      </div>
+      <div className="mt-2.5 flex items-start justify-between gap-2">
+        <p className="truncate font-semibold">{trip.name}</p>
+      </div>
+      <p className="truncate text-sm text-muted">{subtitle}</p>
+      <p className="mt-0.5 text-sm"><span className="font-semibold">{price}</span> <span className="text-muted">total</span></p>
+    </button>
+  )
+}

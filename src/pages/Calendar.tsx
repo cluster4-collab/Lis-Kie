@@ -38,7 +38,7 @@ export function Calendar() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-3xl font-extrabold">{view === 'year' ? format(month, 'yyyy') : format(month, 'MMMM yyyy')}</h1>
+        <h1 className="display text-3xl font-semibold md:text-4xl">{view === 'year' ? format(month, 'yyyy') : format(month, 'MMMM yyyy')}</h1>
         <div className="flex gap-1">
           <button className="btn-ghost px-3" onClick={() => setMonth(addMonths(month, view === 'year' ? -12 : -1))} aria-label="Previous">‹</button>
           <button className="btn-ghost px-3" onClick={() => setMonth(startOfMonth(new Date()))}>Today</button>

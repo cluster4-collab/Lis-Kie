@@ -36,7 +36,7 @@ export function useData() {
 
 const DEFAULT_SETTINGS: Settings = {
   id: 1, home_place: 'Home', home_price_key: 'uk-cotswolds', everyday_budget: null, annual_travel_budget: null,
-  dinners_per_week: 3, lunches_per_week: 2, coffees_per_day: 1, drinks_per_week: 2, dining_style: 1, km_per_day: 60, autopilot: true, annual_stay_budget: null,
+  dinners_per_week: 3, lunches_per_week: 2, coffees_per_day: 1, drinks_per_week: 2, dining_style: 1, km_per_day: 60, autopilot: true, annual_stay_budget: null, annual_flight_budget: null, annual_meals_budget: null, annual_misc_budget: null,
 }
 
 const num = <T,>(rows: T[] | null, keys: (keyof T)[]) =>
@@ -74,7 +74,7 @@ export function DataProvider({ session, children }: { session: Session; children
       expenses: num<Expense>(e.data, ['amount', 'original_amount']),
       events: num<CalEvent>(ev.data, ['amount']),
       budgets: num<TripBudget>(bu.data, ['amount']),
-      settings: s.data ? num<Settings>([s.data], ['everyday_budget', 'annual_travel_budget', 'annual_stay_budget', 'coffees_per_day'])[0]! : DEFAULT_SETTINGS,
+      settings: s.data ? num<Settings>([s.data], ['everyday_budget', 'annual_travel_budget', 'annual_stay_budget', 'annual_flight_budget', 'annual_meals_budget', 'annual_misc_budget', 'coffees_per_day'])[0]! : DEFAULT_SETTINGS,
       cached: num<PriceSet>(p.data, ['dinner', 'lunch', 'coffee', 'drink', 'groceries_week', 'fuel_litre', 'car_day']),
     })
     setLoading(false)

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { ErrorText, Field, Seg } from '../components/ui'
+import { Logo, Wordmark } from '../components/Brand'
 
 export function Login() {
   const [mode, setMode] = useState<'in' | 'up'>('in')
@@ -27,13 +28,14 @@ export function Login() {
   }
 
   return (
-    <div className="grid min-h-screen place-items-center bg-rose-tint/40 px-4">
-      <form onSubmit={submit} className="card w-full max-w-sm space-y-4">
-        <div className="flex items-center gap-2 font-extrabold text-rose">
-          <span className="grid h-9 w-9 place-items-center rounded-full bg-rose text-xs text-white">L&K</span>
-          Lis &amp; Kie 2027
+    <div className="grid min-h-screen place-items-center bg-gradient-to-b from-[#dff2fc] via-sand to-white px-4 py-10">
+      <form onSubmit={submit} className="card w-full max-w-sm space-y-4 p-7">
+        <div className="flex flex-col items-center gap-3 pb-2 text-center">
+          <Logo size={96} />
+          <Wordmark className="text-4xl" />
+          <p className="text-sm text-muted">Our 2027 travels and money, together</p>
         </div>
-        <h1 className="text-2xl font-extrabold">{mode === 'in' ? 'Welcome back' : 'Create your account'}</h1>
+        <h1 className="display text-3xl font-semibold">{mode === 'in' ? 'Welcome back' : 'Create your account'}</h1>
         <Seg value={mode} onChange={setMode} options={[{ value: 'in', label: 'Sign in' }, { value: 'up', label: 'New account' }]} />
         <Field label="Email"><input className="input" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
         <Field label="Password"><input className="input" type="password" autoComplete={mode === 'in' ? 'current-password' : 'new-password'} minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} /></Field>

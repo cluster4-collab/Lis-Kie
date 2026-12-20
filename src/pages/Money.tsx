@@ -37,7 +37,7 @@ export function Money() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-3xl font-extrabold">Day to day money</h1>
+        <h1 className="display text-3xl font-semibold md:text-4xl">Day to day money</h1>
         <button className="btn-primary ml-auto" onClick={() => setAdding(true)}>+ Add spend</button>
       </div>
 

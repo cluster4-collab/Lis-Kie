@@ -52,7 +52,7 @@ export function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <h1 className="text-3xl font-extrabold">Settings</h1>
+      <h1 className="display text-3xl font-semibold md:text-4xl">Settings</h1>
       <form onSubmit={saveAll} className="card space-y-4">
         <Field label="Your name in the app"><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></Field>
         <div className="grid grid-cols-2 gap-3">

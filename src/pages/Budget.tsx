@@ -116,8 +116,8 @@ export function Budget() {
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-sm font-semibold text-muted">Budget planner</p>
-        <h1 className="text-3xl font-extrabold">Tell us how you live, we price it where you are</h1>
+        <p className="eyebrow">Budget planner</p>
+        <h1 className="display text-3xl font-semibold md:text-4xl">Tell us how you live, we price it where you are</h1>
       </div>
 
       <div className="flex flex-wrap gap-2">

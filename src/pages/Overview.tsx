@@ -9,7 +9,11 @@ import { dateRange, fmt, gbp, nights, todayISO } from '../lib/format'
 import { KIND_META, STAY_KINDS } from '../lib/types'
 import { Bar, Empty } from '../components/ui'
 import { TripForm } from '../components/forms/TripForm'
-import { TripHero } from '../components/Photos'
+import { TripCard, TripHero } from '../components/Photos'
+import { Search } from 'lucide-react'
+import { StayBudget } from '../components/StayBudget'
+import { BookingDetail } from '../components/BookingDetail'
+import type { Booking } from '../lib/types'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const TRIP_TINTS = ['bg-rose-tint text-rose-dark', 'bg-teal-tint text-teal', 'bg-blue-tint text-blue', 'bg-amber-tint text-amber']
@@ -18,6 +22,7 @@ export function Overview() {
   const { trips, bookings, events, expenses, budgets, settings, me, currentTrip, priceFor } = useData()
   const people = usePeople()
   const [planning, setPlanning] = useState(false)
+  const [openBooking, setOpenBooking] = useState<Booking | null>(null)
   const today = todayISO()
   const year = 2027
 
@@ -48,10 +53,17 @@ export function Overview() {
       <section className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-sm font-semibold text-muted">{format(now, 'EEEE d MMMM yyyy')}</p>
-          <h1 className="mt-1 text-3xl font-extrabold md:text-4xl">{me ? `Hi ${me.display_name}` : 'Your year of travel, in one place'}</h1>
+          <h1 className="display mt-1 text-4xl font-semibold md:text-5xl">{me ? `Hi ${me.display_name}` : 'Your year of travel, in one place'}</h1>
         </div>
-        <button className="btn-dark" onClick={() => setPlanning(true)}>+ Plan a trip</button>
       </section>
+
+      <button onClick={() => setPlanning(true)}
+        className="mx-auto flex w-full max-w-3xl items-center rounded-full border border-[#dddddd] bg-white py-2 pl-6 pr-2 text-left shadow-[0_3px_12px_rgba(0,0,0,0.1)] transition hover:shadow-[0_6px_20px_rgba(0,0,0,0.14)]">
+        <span className="min-w-0 flex-1"><span className="block text-xs font-bold">Where to next?</span><span className="block truncate text-sm text-muted">Plan a trip</span></span>
+        <span className="hidden min-w-0 flex-1 border-l border-line pl-6 sm:block"><span className="block text-xs font-bold">When</span><span className="block text-sm text-muted">Add dates</span></span>
+        <span className="hidden min-w-0 flex-1 border-l border-line pl-6 md:block"><span className="block text-xs font-bold">Who</span><span className="block text-sm text-muted">Lis &amp; Kie</span></span>
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-gradient-to-r from-[#e61e4d] to-[#d70466] text-white"><Search size={18} strokeWidth={2.5} /></span>
+      </button>
 
       {currentTrip && live && (
         <section className="card border-rose/30 bg-rose-tint/40">
@@ -114,12 +126,6 @@ export function Overview() {
             <div><dt className="text-muted">Stays</dt><dd className="font-bold">{gbp(stays)}</dd></div>
             <div><dt className="text-muted">Estimated</dt><dd className="font-bold">{gbp(estimated)}</dd></div>
           </dl>
-          {settings.annual_stay_budget ? (
-            <div className="mt-4">
-              <div className="flex justify-between text-sm"><span className="text-muted">Stays budget</span><span className="font-semibold">{gbp(stays)} of {gbp(settings.annual_stay_budget)}</span></div>
-              <div className="mt-1"><Bar value={stays} max={settings.annual_stay_budget} /></div>
-            </div>
-          ) : <Link to="/trips" className="mt-3 inline-block text-sm font-semibold text-rose underline">Set a yearly stays budget</Link>}
           {unsaved > 0 && (
             <div className="mt-4 rounded-xl bg-amber-tint p-3 text-sm">
               <p className="font-semibold text-amber">{unsaved} trip{unsaved > 1 ? 's' : ''} using worked-out day costs</p>
@@ -129,6 +135,24 @@ export function Overview() {
           )}
         </section>
       </div>
+
+      {yearTrips.length > 0 && (
+        <section>
+          <div className="mb-4 flex items-end justify-between">
+            <h2 className="display text-2xl font-semibold">Your {year} trips</h2>
+            <Link to="/trips" className="text-sm font-semibold underline">Show all</Link>
+          </div>
+          <div className="grid grid-cols-2 gap-x-5 gap-y-6 sm:grid-cols-3 lg:grid-cols-5">
+            {totals.map((x) => (
+              <Link key={x.t.id} to={`/trips?trip=${x.t.id}`} className="min-w-0">
+                <TripCard trip={x.t} subtitle={`${fmt(x.t.start_date, 'd MMM')} – ${fmt(x.t.end_date, 'd MMM')}`} price={gbp(x.booked + x.estimate - x.dayBudget + x.plan.lines.reduce((a, l) => a + l.amount, 0))} />
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <StayBudget onOpen={setOpenBooking} />
 
       <section className="card">
         <div className="flex items-center justify-between">
@@ -198,6 +222,7 @@ export function Overview() {
       </div>
 
       {planning && <TripForm onClose={() => setPlanning(false)} />}
+      {openBooking && <BookingDetail booking={openBooking} onClose={() => setOpenBooking(null)} />}
     </div>
   )
 }

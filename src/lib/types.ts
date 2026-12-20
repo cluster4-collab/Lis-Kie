@@ -79,6 +79,9 @@ export interface Settings {
   km_per_day: number
   autopilot: boolean
   annual_stay_budget: number | null
+  annual_flight_budget: number | null
+  annual_meals_budget: number | null
+  annual_misc_budget: number | null
 }
 
 export interface PriceSet {

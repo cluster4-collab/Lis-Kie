@@ -10,7 +10,7 @@ import { BookingForm } from '../components/forms/BookingForm'
 import { Empty } from '../components/ui'
 import { BookingDetail } from '../components/BookingDetail'
 import { StayBudget } from '../components/StayBudget'
-import { Lightbox, PhotoStrip, TripHero, TripThumb } from '../components/Photos'
+import { Lightbox, PhotoStrip, TripCard, TripHero } from '../components/Photos'
 import { usePlacePhotos } from '../lib/photos'
 
 function payChip(b: Booking) {
@@ -37,31 +37,24 @@ export function Trips() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-extrabold">Your trips</h1>
-        <button className="btn-dark" onClick={() => setNewTrip(true)}>+ Plan a new trip</button>
+        <div><p className="eyebrow">2027</p><h1 className="display text-4xl font-semibold">Your trips</h1></div>
+        <button className="btn-dark" onClick={() => setNewTrip(true)}>+ Plan a trip</button>
       </div>
       {trips.length === 0 ? (
         <Empty title="No trips yet">Start with a place and rough dates. You can add flights and stays after.</Empty>
       ) : (<>
-        <StayBudget onOpen={setOpenBooking} />
-        <div className="grid gap-6 lg:grid-cols-[300px_1fr]">
-          <ul className="space-y-2">
+        <div className="space-y-8">
+          <div className="grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {trips.map((t) => {
               const tot = tripTotals(t, bookings, budgets, expenses)
               const plan = tripDayBudget(t, budgets, settings, priceFor(t.price_key))
               const total = tot.booked + tot.estimate - tot.dayBudget + plan.lines.reduce((s, l) => s + l.amount, 0)
               return (
-                <li key={t.id}>
-                  <button onClick={() => setParams({ trip: t.id })}
-                    className={`flex w-full items-center gap-3 rounded-2xl border bg-white p-3 text-left ${t.id === selectedId ? 'border-2 border-ink' : 'border-line'}`}>
-                    <TripThumb trip={t} className="h-12 w-12 shrink-0 rounded-xl" />
-                    <span className="min-w-0 flex-1"><span className="block truncate font-bold">{t.name}</span><span className="block text-xs text-muted">{fmt(t.start_date, 'd MMM')} to {fmt(t.end_date, 'd MMM')}</span></span>
-                    <span className="text-sm font-bold">{gbp(total)}</span>
-                  </button>
-                </li>
+                <TripCard key={t.id} trip={t} selected={t.id === selectedId} onClick={() => setParams({ trip: t.id })}
+                  subtitle={`${fmt(t.start_date, 'd MMM')} – ${fmt(t.end_date, 'd MMM')} · ${nights(t.start_date, t.end_date)} nights`} price={gbp(total)} />
               )
             })}
-          </ul>
+          </div>
 
           {trip && (() => {
             const tot = tripTotals(trip, bookings, budgets, expenses)
@@ -140,6 +133,7 @@ export function Trips() {
               </section>
             )
           })()}
+          <StayBudget onOpen={setOpenBooking} />
         </div>
       </>)}
       {newTrip && <TripForm onClose={() => setNewTrip(false)} />}
