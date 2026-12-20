@@ -1,0 +1,64 @@
+import { useEffect, useState } from 'react'
+import type { Trip } from '../lib/types'
+import { usePlacePhotos } from '../lib/photos'
+
+/** Slow cross-fading slideshow of a trip's place, used as a header image. */
+export function TripHero({ trip, className = '', children }: { trip: Trip; className?: string; children?: React.ReactNode }) {
+  const wiki = usePlacePhotos(trip.place)
+  const photos = trip.cover_image ? [trip.cover_image, ...wiki] : wiki
+  const [i, setI] = useState(0)
+  useEffect(() => {
+    if (photos.length < 2) return
+    const t = setInterval(() => setI((x) => (x + 1) % photos.length), 6000)
+    return () => clearInterval(t)
+  }, [photos.length])
+  return (
+    <div className={`relative overflow-hidden bg-rose-tint ${className}`}>
+      {photos.map((src, n) => (
+        <img key={src} src={src} alt="" loading="lazy" referrerPolicy="no-referrer"
+          className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-[1500ms] ${n === i ? 'opacity-100 kenburns' : 'opacity-0'}`} />
+      ))}
+      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
+      <div className="relative h-full">{children}</div>
+    </div>
+  )
+}
+
+export function TripThumb({ trip, className = '' }: { trip: Trip; className?: string }) {
+  const wiki = usePlacePhotos(trip.place)
+  const src = trip.cover_image ?? wiki[0]
+  if (!src) return <span className={`block bg-rose-tint ${className}`} />
+  return <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" className={`object-cover ${className}`} />
+}
+
+export function PhotoStrip({ photos, onOpen }: { photos: string[]; onOpen?: (i: number) => void }) {
+  if (!photos.length) return null
+  return (
+    <div className="flex snap-x gap-2 overflow-x-auto pb-1">
+      {photos.map((p, i) => (
+        <button key={p} type="button" onClick={() => onOpen?.(i)} className="shrink-0 snap-start">
+          <img src={p} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-28 w-40 rounded-xl object-cover sm:h-32 sm:w-48" />
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function Lightbox({ photos, start, onClose }: { photos: string[]; start: number; onClose: () => void }) {
+  const [i, setI] = useState(start)
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+      if (e.key === 'ArrowRight') setI((x) => (x + 1) % photos.length)
+      if (e.key === 'ArrowLeft') setI((x) => (x - 1 + photos.length) % photos.length)
+    }
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  }, [photos.length, onClose])
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/90" onClick={onClose}>
+      <img src={photos[i]} alt="" referrerPolicy="no-referrer" className="max-h-[90vh] max-w-[95vw] rounded-xl object-contain" onClick={(e) => { e.stopPropagation(); setI((i + 1) % photos.length) }} />
+      <p className="absolute bottom-4 text-sm text-white/80">{i + 1} of {photos.length} · tap photo for next</p>
+    </div>
+  )
+}

@@ -9,6 +9,7 @@ import { dateRange, fmt, gbp, nights, todayISO } from '../lib/format'
 import { KIND_META, STAY_KINDS } from '../lib/types'
 import { Bar, Empty } from '../components/ui'
 import { TripForm } from '../components/forms/TripForm'
+import { TripHero } from '../components/Photos'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const TRIP_TINTS = ['bg-rose-tint text-rose-dark', 'bg-teal-tint text-teal', 'bg-blue-tint text-blue', 'bg-amber-tint text-amber']
@@ -67,18 +68,24 @@ export function Overview() {
       )}
 
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-        <section className="card">
-          <p className="text-xs font-bold uppercase tracking-wider text-muted">{currentTrip ? 'Now' : 'Next up'}</p>
+        <section className={`card ${next ? 'overflow-hidden p-0' : ''}`}>
+          {!next && <p className="text-xs font-bold uppercase tracking-wider text-muted">Next up</p>}
           {next ? (
             <>
-              <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-2xl font-extrabold">{next.name}</h2>
-                  <p className="text-sm text-muted">{dateRange(next.start_date, next.end_date)} · {nights(next.start_date, next.end_date)} nights</p>
+              <TripHero trip={next} className="h-52 sm:h-60">
+                <div className="flex h-full flex-col justify-between p-5 text-white">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-bold uppercase tracking-wider text-white/90">{currentTrip ? 'Now' : 'Next up'}</p>
+                    {!currentTrip && <span className="chip bg-white/90 text-rose-dark">{differenceInCalendarDays(parseISO(next.start_date), now)} days to go</span>}
+                  </div>
+                  <div>
+                    <h2 className="text-3xl font-extrabold drop-shadow">{next.name}</h2>
+                    <p className="text-sm font-semibold text-white/90">{dateRange(next.start_date, next.end_date)} · {nights(next.start_date, next.end_date)} nights</p>
+                  </div>
                 </div>
-                {!currentTrip && <span className="chip bg-rose-tint text-rose-dark">{differenceInCalendarDays(parseISO(next.start_date), now)} days to go</span>}
-              </div>
-              <ul className="mt-4 space-y-2">
+              </TripHero>
+              <div className="p-5 pt-3">
+              <ul className="space-y-2">
                 {bookings.filter((b) => b.trip_id === next.id).slice(0, 5).map((b) => (
                   <li key={b.id} className="flex items-center gap-3 text-sm">
                     <span className={`chip ${KIND_META[b.kind].tint} ${KIND_META[b.kind].ink}`}>{KIND_META[b.kind].label}</span>
@@ -89,6 +96,7 @@ export function Overview() {
                 {bookings.every((b) => b.trip_id !== next.id) && <li className="text-sm text-muted">No bookings yet. Add flights and stays in Trips &amp; stays.</li>}
               </ul>
               <Link to={`/trips?trip=${next.id}`} className="mt-4 inline-block text-sm font-semibold text-rose underline">Open trip</Link>
+              </div>
             </>
           ) : (
             <Empty title="No trips yet">Plan your first 2027 trip and it shows up on the year view and calendar.</Empty>
@@ -106,6 +114,12 @@ export function Overview() {
             <div><dt className="text-muted">Stays</dt><dd className="font-bold">{gbp(stays)}</dd></div>
             <div><dt className="text-muted">Estimated</dt><dd className="font-bold">{gbp(estimated)}</dd></div>
           </dl>
+          {settings.annual_stay_budget ? (
+            <div className="mt-4">
+              <div className="flex justify-between text-sm"><span className="text-muted">Stays budget</span><span className="font-semibold">{gbp(stays)} of {gbp(settings.annual_stay_budget)}</span></div>
+              <div className="mt-1"><Bar value={stays} max={settings.annual_stay_budget} /></div>
+            </div>
+          ) : <Link to="/trips" className="mt-3 inline-block text-sm font-semibold text-rose underline">Set a yearly stays budget</Link>}
           {unsaved > 0 && (
             <div className="mt-4 rounded-xl bg-amber-tint p-3 text-sm">
               <p className="font-semibold text-amber">{unsaved} trip{unsaved > 1 ? 's' : ''} using worked-out day costs</p>

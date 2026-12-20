@@ -5,7 +5,7 @@ import { agendaItems, stayOn, type AgendaItem } from '../lib/agenda'
 import { fmt, iso, todayISO } from '../lib/format'
 import { KIND_META } from '../lib/types'
 import { EventForm } from '../components/forms/EventForm'
-import { BookingForm } from '../components/forms/BookingForm'
+import { BookingDetail } from '../components/BookingDetail'
 import { Seg } from '../components/ui'
 
 export function Calendar() {
@@ -115,7 +115,7 @@ export function Calendar() {
 
       {adding && <EventForm date={picked} onClose={() => setAdding(false)} />}
       {editing?.event && <EventForm existing={editing.event} onClose={() => setEditing(null)} />}
-      {editing?.booking && <BookingForm existing={editing.booking} onClose={() => setEditing(null)} />}
+      {editing?.booking && <BookingDetail booking={editing.booking} onClose={() => setEditing(null)} />}
     </div>
   )
 }

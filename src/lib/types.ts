@@ -13,6 +13,7 @@ export interface Trip {
   end_date: string
   people: number
   notes: string | null
+  cover_image: string | null
 }
 
 export interface Booking {
@@ -31,6 +32,10 @@ export interface Booking {
   due_date: string | null
   due_amount: number | null
   link: string | null
+  directions: string | null
+  access_info: string | null
+  notes: string | null
+  images: string[]
 }
 
 export type Split = 'even' | 'payer_only' | 'other_only'
@@ -73,6 +78,7 @@ export interface Settings {
   dining_style: number
   km_per_day: number
   autopilot: boolean
+  annual_stay_budget: number | null
 }
 
 export interface PriceSet {

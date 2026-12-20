@@ -31,3 +31,9 @@ export function tripTotals(trip: Trip, bookings: Booking[], budgets: TripBudget[
   const spent = expenses.filter((e) => e.trip_id === trip.id).reduce((s, e) => s + e.amount, 0)
   return { booked, due, estimate: estBookings + dayBudget, dayBudget, spent, total: booked + estBookings + dayBudget }
 }
+
+/** A stay's cost as a percentage of the yearly stay budget (null if no budget set). */
+export function stayShare(b: Booking, annual: number | null | undefined) {
+  if (!annual || annual <= 0) return null
+  return (b.cost / annual) * 100
+}

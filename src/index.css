@@ -37,3 +37,7 @@ body {
 .pill[aria-pressed="true"] { @apply border-ink bg-ink text-white; }
 .pill[aria-pressed="false"] { @apply border-[#dddddd] bg-white text-ink; }
 h1, h2, h3 { letter-spacing: -0.01em; }
+
+@keyframes kenburns { from { transform: scale(1.02); } to { transform: scale(1.12); } }
+.kenburns { animation: kenburns 12s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .kenburns { animation: none; } }

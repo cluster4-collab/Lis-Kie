@@ -13,6 +13,7 @@ export function TripForm({ onClose, existing, onSaved }: { onClose: () => void; 
   const [people, setPeople] = useState(existing?.people ?? 2)
   const [priceKey, setPriceKey] = useState(existing?.price_key ?? '')
   const [notes, setNotes] = useState(existing?.notes ?? '')
+  const [cover, setCover] = useState(existing?.cover_image ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -27,7 +28,7 @@ export function TripForm({ onClose, existing, onSaved }: { onClose: () => void; 
     try {
       await save('trips', {
         id: existing?.id, name: name.trim() || place.trim(), place: place.trim(), start_date: start, end_date: end,
-        people, price_key: effectiveKey || null, notes: notes.trim() || null,
+        people, price_key: effectiveKey || null, notes: notes.trim() || null, cover_image: cover.trim() || null,
       })
       onSaved?.()
       onClose()
@@ -58,6 +59,9 @@ export function TripForm({ onClose, existing, onSaved }: { onClose: () => void; 
             </select>
           </Field>
         </div>
+        <Field label="Cover photo link (optional, otherwise we find photos of the place)">
+          <input className="input" type="url" value={cover} onChange={(e) => setCover(e.target.value)} />
+        </Field>
         <Field label="Notes">
           <textarea className="input" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </Field>

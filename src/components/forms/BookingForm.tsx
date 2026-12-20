@@ -1,12 +1,25 @@
 import { useState } from 'react'
+import { supabase } from '../../lib/supabase'
 import { useData } from '../../lib/data'
 import { KIND_META, STAY_KINDS, type Booking, type BookingKind, type BookingStatus } from '../../lib/types'
+import { deleteAttachment, displayName, uploadAttachments, useAttachments } from '../../lib/attachments'
 import { ErrorText, Field, Modal, Seg } from '../ui'
 
 const KINDS: BookingKind[] = ['flight', 'airbnb', 'booking', 'swap', 'train', 'car', 'other']
 
+export async function fetchListingPhotos(link: string): Promise<string[]> {
+  const r = await supabase.functions.invoke('listing-photos', { body: { url: link } })
+  if (r.error) {
+    const j = await (r.error as { context?: Response }).context?.json?.().catch(() => null)
+    throw new Error(j?.error ?? 'Could not read photos from that link.')
+  }
+  const imgs = (r.data?.images ?? []) as string[]
+  if (!imgs.length) throw new Error('No photos found on that page. You can paste photo links instead.')
+  return imgs
+}
+
 export function BookingForm({ onClose, existing, tripId, kind: initialKind }: { onClose: () => void; existing?: Booking; tripId?: string | null; kind?: BookingKind }) {
-  const { save, remove, trips } = useData()
+  const { remove, trips, reload } = useData()
   const trip = trips.find((t) => t.id === (existing?.trip_id ?? tripId))
   const [kind, setKind] = useState<BookingKind>(existing?.kind ?? initialKind ?? 'flight')
   const [trip_id, setTripId] = useState(existing?.trip_id ?? tripId ?? '')
@@ -22,30 +35,55 @@ export function BookingForm({ onClose, existing, tripId, kind: initialKind }: { 
   const [dueDate, setDueDate] = useState(existing?.due_date ?? '')
   const [dueAmount, setDueAmount] = useState(existing?.due_amount != null ? String(existing.due_amount) : '')
   const [link, setLink] = useState(existing?.link ?? '')
+  const [directions, setDirections] = useState(existing?.directions ?? '')
+  const [access, setAccess] = useState(existing?.access_info ?? '')
+  const [notes, setNotes] = useState(existing?.notes ?? '')
+  const [images, setImages] = useState<string[]>(existing?.images ?? [])
+  const [photoUrl, setPhotoUrl] = useState('')
+  const [newFiles, setNewFiles] = useState<File[]>([])
+  const { files, refresh } = useAttachments(existing?.id)
   const [busy, setBusy] = useState(false)
+  const [fetching, setFetching] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const isStay = STAY_KINDS.includes(kind)
   const isSwap = kind === 'swap'
+  const isTravel = kind === 'flight' || kind === 'train'
+
+  async function getPhotos() {
+    if (!link) return setError('Paste the listing link first.')
+    setFetching(true); setError(null)
+    try { const imgs = await fetchListingPhotos(link); setImages(Array.from(new Set([...images, ...imgs]))) }
+    catch (e) { setError((e as Error).message) }
+    setFetching(false)
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     if (!title.trim() || !start) return setError('Add a title and a date.')
     setBusy(true); setError(null)
     try {
-      await save('bookings', {
-        id: existing?.id, kind, trip_id: trip_id || null, title: title.trim(), details: details.trim() || null,
+      const row = {
+        kind, trip_id: trip_id || null, title: title.trim(), details: details.trim() || null,
         reference: reference.trim() || null, start_date: start, start_time: startTime || null, end_date: end || null,
         end_time: endTime || null, cost: Number(cost) || 0, status: isSwap && !Number(cost) ? 'swap' : status,
         due_date: status === 'booked' ? dueDate || null : null,
         due_amount: status === 'booked' && dueAmount ? Number(dueAmount) : null, link: link.trim() || null,
-      })
+        directions: directions.trim() || null, access_info: access.trim() || null, notes: notes.trim() || null, images,
+      }
+      const id = existing?.id ?? crypto.randomUUID()
+      const { error } = existing
+        ? await supabase.from('bookings').update(row).eq('id', id)
+        : await supabase.from('bookings').insert({ id, ...row })
+      if (error) throw new Error(error.message)
+      if (newFiles.length) await uploadAttachments(id, newFiles)
+      await reload()
       onClose()
     } catch (err) { setError((err as Error).message); setBusy(false) }
   }
 
   return (
-    <Modal title={existing ? 'Edit booking' : 'Add a booking'} onClose={onClose}>
+    <Modal title={existing ? 'Edit booking' : 'Add a booking'} onClose={onClose} wide>
       <form onSubmit={submit} className="space-y-4">
         <div className="flex flex-wrap gap-2">
           {KINDS.map((k) => <button type="button" key={k} className="pill" aria-pressed={k === kind} onClick={() => setKind(k)}>{KIND_META[k].label}</button>)}
@@ -68,8 +106,8 @@ export function BookingForm({ onClose, existing, tripId, kind: initialKind }: { 
             <Field label="Time"><input type="time" className="input" value={endTime} onChange={(e) => setEndTime(e.target.value)} /></Field>
           </>}
         </div>
-        <Field label={isSwap ? 'Keys, house rules, their dates at yours' : 'Details (seats, bags, check-in notes)'}>
-          <textarea className="input" rows={2} value={details} onChange={(e) => setDetails(e.target.value)} />
+        <Field label={isTravel ? 'Seats, bags, terminal' : isSwap ? 'Their dates at ours, house rules' : 'Short details'}>
+          <input className="input" value={details} onChange={(e) => setDetails(e.target.value)} />
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Booking reference"><input className="input" value={reference} onChange={(e) => setReference(e.target.value)} /></Field>
@@ -91,7 +129,58 @@ export function BookingForm({ onClose, existing, tripId, kind: initialKind }: { 
             <Field label="Amount due (£)"><input className="input" inputMode="decimal" value={dueAmount} onChange={(e) => setDueAmount(e.target.value.replace(/[^0-9.]/g, ''))} placeholder={cost} /></Field>
           </div>
         )}
-        <Field label="Link (listing or booking page)"><input className="input" type="url" value={link} onChange={(e) => setLink(e.target.value)} /></Field>
+
+        {(isStay || kind === 'car') && (
+          <div className="space-y-3 rounded-2xl bg-grey-tint p-4">
+            <p className="text-sm font-bold">Arrival notes</p>
+            <Field label="How to get there"><textarea className="input" rows={3} value={directions} onChange={(e) => setDirections(e.target.value)} placeholder="Metro to Baixa-Chiado, then 5 min uphill. Blue door next to the bakery." /></Field>
+            <Field label="Access codes and check-in"><textarea className="input font-mono" rows={2} value={access} onChange={(e) => setAccess(e.target.value)} placeholder="Lockbox 4821 · Wi-Fi: name / password · host phone" /></Field>
+          </div>
+        )}
+        <Field label={isTravel ? 'Notes (check-in opens, gate, lounge, transfer)' : 'Notes'}>
+          <textarea className="input" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        </Field>
+
+        <div className="space-y-2">
+          <Field label={isStay ? 'Listing link (Airbnb, Booking.com…)' : 'Link'}><input className="input" type="url" value={link} onChange={(e) => setLink(e.target.value)} /></Field>
+          {isStay && (
+            <div className="space-y-2">
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className="btn-ghost" disabled={fetching || !link} onClick={getPhotos}>{fetching ? 'Getting photos…' : 'Get photos from the listing'}</button>
+                <input className="input flex-1" type="url" placeholder="…or paste a photo link" value={photoUrl} onChange={(e) => setPhotoUrl(e.target.value)} />
+                <button type="button" className="btn-ghost" disabled={!photoUrl} onClick={() => { setImages([...images, photoUrl.trim()]); setPhotoUrl('') }}>Add</button>
+              </div>
+              {images.length > 0 && (
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {images.map((src) => (
+                    <div key={src} className="relative shrink-0">
+                      <img src={src} alt="" referrerPolicy="no-referrer" className="h-20 w-28 rounded-lg object-cover" />
+                      <button type="button" aria-label="Remove photo" className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-white/90 text-xs" onClick={() => setImages(images.filter((x) => x !== src))}>✕</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-2">
+          <span className="label">{isTravel ? 'Boarding passes and tickets' : 'Documents (confirmations, tickets, house manual)'}</span>
+          {files.length > 0 && (
+            <ul className="space-y-1 text-sm">
+              {files.map((f) => (
+                <li key={f.path} className="flex items-center gap-2">
+                  <span className="truncate">📎 {displayName(f.name)}</span>
+                  <button type="button" className="ml-auto text-xs text-rose-dark underline" onClick={async () => { if (confirm('Remove this file?')) { await deleteAttachment(f.path); refresh() } }}>Remove</button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <input type="file" multiple accept="image/*,application/pdf,.pkpass" className="block w-full text-sm file:mr-3 file:rounded-xl file:border-0 file:bg-grey-tint file:px-3 file:py-2 file:font-semibold"
+            onChange={(e) => setNewFiles(Array.from(e.target.files ?? []))} />
+          {newFiles.length > 0 && <p className="text-xs text-muted">{newFiles.length} file{newFiles.length > 1 ? 's' : ''} will upload when you save.</p>}
+        </div>
+
         <ErrorText error={error} />
         <div className="flex gap-2 pt-2">
           {existing && (
