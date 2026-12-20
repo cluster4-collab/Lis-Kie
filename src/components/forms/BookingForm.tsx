@@ -7,15 +7,18 @@ import { ErrorText, Field, Modal, Seg } from '../ui'
 
 const KINDS: BookingKind[] = ['flight', 'airbnb', 'booking', 'swap', 'train', 'car', 'other']
 
-export async function fetchListingPhotos(link: string): Promise<string[]> {
-  const r = await supabase.functions.invoke('listing-photos', { body: { url: link } })
+export interface FoundPhotos { images: string[]; source: 'listing' | 'search' | 'similar' | 'none'; query?: string }
+
+/** Photos from the listing page, or found by searching for the property name and place. */
+export async function fetchListingPhotos(link: string, name: string, place: string): Promise<FoundPhotos> {
+  const r = await supabase.functions.invoke('listing-photos', { body: { url: link || undefined, name, place } })
   if (r.error) {
     const j = await (r.error as { context?: Response }).context?.json?.().catch(() => null)
-    throw new Error(j?.error ?? 'Could not read photos from that link.')
+    throw new Error(j?.error ?? 'Could not get photos just now.')
   }
-  const imgs = (r.data?.images ?? []) as string[]
-  if (!imgs.length) throw new Error('No photos found on that page. You can paste photo links instead.')
-  return imgs
+  const found = r.data as FoundPhotos
+  if (!found?.images?.length) throw new Error('No photos found. Check the property name, or paste photo links instead.')
+  return found
 }
 
 export function BookingForm({ onClose, existing, tripId, kind: initialKind }: { onClose: () => void; existing?: Booking; tripId?: string | null; kind?: BookingKind }) {
@@ -43,6 +46,7 @@ export function BookingForm({ onClose, existing, tripId, kind: initialKind }: { 
   const [newFiles, setNewFiles] = useState<File[]>([])
   const { files, refresh } = useAttachments(existing?.id)
   const [busy, setBusy] = useState(false)
+  const [photoNote, setPhotoNote] = useState<string | null>(null)
   const [fetching, setFetching] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -51,9 +55,15 @@ export function BookingForm({ onClose, existing, tripId, kind: initialKind }: { 
   const isTravel = kind === 'flight' || kind === 'train'
 
   async function getPhotos() {
-    if (!link) return setError('Paste the listing link first.')
-    setFetching(true); setError(null)
-    try { const imgs = await fetchListingPhotos(link); setImages(Array.from(new Set([...images, ...imgs]))) }
+    if (!link && !title.trim()) return setError('Add the property name or the listing link first.')
+    setFetching(true); setError(null); setPhotoNote(null)
+    try {
+      const found = await fetchListingPhotos(link, title.trim(), trip?.place ?? '')
+      setImages((prev) => Array.from(new Set([...prev, ...found.images])))
+      setPhotoNote(found.source === 'listing' ? null
+        : found.source === 'search' ? `The listing page didn't share its photos, so these come from a web search for “${found.query}”. Remove any that aren't right.`
+        : `We couldn't find photos of this exact place, so these are similar ones from ${trip?.place ?? 'the area'}. Swap them for your own when you can.`)
+    }
     catch (e) { setError((e as Error).message) }
     setFetching(false)
   }
@@ -146,15 +156,16 @@ export function BookingForm({ onClose, existing, tripId, kind: initialKind }: { 
           {isStay && (
             <div className="space-y-2">
               <div className="flex flex-wrap gap-2">
-                <button type="button" className="btn-ghost" disabled={fetching || !link} onClick={getPhotos}>{fetching ? 'Getting photos…' : 'Get photos from the listing'}</button>
+                <button type="button" className="btn-ghost" disabled={fetching || (!link && !title.trim())} onClick={getPhotos}>{fetching ? 'Finding photos…' : link ? 'Get photos' : 'Find photos by name'}</button>
                 <input className="input flex-1" type="url" placeholder="…or paste a photo link" value={photoUrl} onChange={(e) => setPhotoUrl(e.target.value)} />
                 <button type="button" className="btn-ghost" disabled={!photoUrl} onClick={() => { setImages([...images, photoUrl.trim()]); setPhotoUrl('') }}>Add</button>
               </div>
+              {photoNote && <p className="rounded-xl bg-sand px-3 py-2 text-xs">{photoNote}</p>}
               {images.length > 0 && (
                 <div className="flex gap-2 overflow-x-auto pb-1">
                   {images.map((src) => (
                     <div key={src} className="relative shrink-0">
-                      <img src={src} alt="" referrerPolicy="no-referrer" className="h-20 w-28 rounded-lg object-cover" />
+                      <img src={src} alt="" referrerPolicy="no-referrer" className="h-20 w-28 rounded-lg object-cover" onError={() => setImages((prev) => prev.filter((x) => x !== src))} />
                       <button type="button" aria-label="Remove photo" className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-white/90 text-xs" onClick={() => setImages(images.filter((x) => x !== src))}>✕</button>
                     </div>
                   ))}

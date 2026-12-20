@@ -36,12 +36,13 @@ export function TripThumb({ trip, className = '' }: { trip: Trip; className?: st
 }
 
 export function PhotoStrip({ photos, onOpen }: { photos: string[]; onOpen?: (i: number) => void }) {
-  if (!photos.length) return null
+  const [broken, setBroken] = useState<string[]>([])
+  if (!photos.some((p) => !broken.includes(p))) return null
   return (
     <div className="flex snap-x gap-2 overflow-x-auto pb-1">
       {photos.map((p, i) => (
-        <button key={p} type="button" onClick={() => onOpen?.(i)} className="shrink-0 snap-start">
-          <img src={p} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-28 w-40 rounded-xl object-cover sm:h-32 sm:w-48" />
+        <button key={p} type="button" onClick={() => onOpen?.(i)} className={`shrink-0 snap-start ${broken.includes(p) ? 'hidden' : ''}`}>
+          <img src={p} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken((b) => [...b, p])} className="h-28 w-40 rounded-xl object-cover sm:h-32 sm:w-48" />
         </button>
       ))}
     </div>
