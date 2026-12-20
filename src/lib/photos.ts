@@ -6,21 +6,21 @@ import { supabase } from './supabase'
 
 export interface PlacePhoto { url: string; thumb: string; credit: string; creditUrl: string }
 
-const CACHE_KEY = 'lk-place-photos-v3'
+const CACHE_KEY = 'lk-place-photos-v4'
 const WEEK = 7 * 86400000
-const cache: Record<string, { at: number; photos: PlacePhoto[] }> = JSON.parse(localStorage.getItem(CACHE_KEY) ?? '{}')
+const cache: Record<string, { at: number; photos: PlacePhoto[]; source?: string }> = JSON.parse(localStorage.getItem(CACHE_KEY) ?? '{}')
 const inflight = new Map<string, Promise<PlacePhoto[]>>()
 
 export async function placePhotos(place: string): Promise<PlacePhoto[]> {
   const key = place.trim().toLowerCase()
   if (!key) return []
   const hit = cache[key]
-  if (hit && Date.now() - hit.at < WEEK && hit.photos.length) return hit.photos
+  if (hit && hit.photos.length && Date.now() - hit.at < (hit.source === 'unsplash' ? WEEK : 3600000)) return hit.photos
   if (!inflight.has(key)) {
     inflight.set(key, (async () => {
       const r = await supabase.functions.invoke('place-photos', { body: { place } })
       const photos = (r.data?.photos ?? []) as PlacePhoto[]
-      cache[key] = { at: Date.now(), photos }
+      cache[key] = { at: Date.now(), photos, source: r.data?.source }
       localStorage.setItem(CACHE_KEY, JSON.stringify(cache))
       inflight.delete(key)
       return photos
