@@ -69,7 +69,7 @@ export function DataProvider({ session, children }: { session: Session; children
     setError(err ? err.message : null)
     setState({
       members: m.data ?? [],
-      trips: t.data ?? [],
+      trips: [...(t.data ?? [])].sort((a: Trip, b: Trip) => a.start_date.localeCompare(b.start_date) || a.end_date.localeCompare(b.end_date)),
       bookings: num<Booking>(b.data, ['cost', 'due_amount']),
       expenses: num<Expense>(e.data, ['amount', 'original_amount']),
       events: num<CalEvent>(ev.data, ['amount']),

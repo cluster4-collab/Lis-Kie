@@ -16,7 +16,7 @@ const META: Record<Key, { label: string; field: keyof Settings; icon: typeof Pla
   misc: { label: 'Misc', field: 'annual_misc_budget', icon: Car, ask: 'Car hire, trains, petrol, activities and other trip extras.', color: '#5FB3A5' },
 }
 
-interface Line { id: string; label: string; sub: string; amount: number; color: string; booking?: Booking; planned?: boolean }
+interface Line { id: string; label: string; sub: string; amount: number; color: string; booking?: Booking; planned?: boolean; date: string }
 
 export function StayBudget({ year = 2027, onOpen }: { year?: number; onOpen?: (b: Booking) => void }) {
   const { bookings, trips, settings, expenses, budgets, priceFor, reload } = useData()
@@ -29,7 +29,7 @@ export function StayBudget({ year = 2027, onOpen }: { year?: number; onOpen?: (b
   const bookingLines = (pred: (b: Booking) => boolean): Line[] => bookings
     .filter((b) => b.start_date.startsWith(y) && pred(b))
     .sort((a, b) => a.start_date.localeCompare(b.start_date))
-    .map((b) => ({ id: b.id, booking: b, label: b.title, sub: `${KIND_META[b.kind].label} · ${tripName(b.trip_id)} · ${fmt(b.start_date, 'd MMM')}${b.end_date && STAY_KINDS.includes(b.kind) ? ` · ${nights(b.start_date, b.end_date)} nights` : ''}`, amount: b.cost, color: KIND_META[b.kind].bar }))
+    .map((b) => ({ date: b.start_date, id: b.id, booking: b, label: b.title, sub: `${KIND_META[b.kind].label} · ${tripName(b.trip_id)} · ${fmt(b.start_date, 'd MMM')}${b.end_date && STAY_KINDS.includes(b.kind) ? ` · ${nights(b.start_date, b.end_date)} nights` : ''}`, amount: b.cost, color: KIND_META[b.kind].bar }))
 
   const yearExp = expenses.filter((e) => e.spent_on.startsWith(y) && e.category !== 'Settle up')
   const today = new Date().toISOString().slice(0, 10)
@@ -40,22 +40,22 @@ export function StayBudget({ year = 2027, onOpen }: { year?: number; onOpen?: (b
     if (k === 'meals') {
       const out: Line[] = []
       const home = yearExp.filter((e) => !e.trip_id && MEAL_CATS.includes(e.category)).reduce((s, e) => s + e.amount, 0)
-      if (home) out.push({ id: 'home', label: 'At home', sub: 'Groceries, eating out and coffee so far', amount: home, color: '#E0A030' })
+      if (home) out.push({ date: '0000', id: 'home', label: 'At home', sub: 'Groceries, eating out and coffee so far', amount: home, color: '#E0A030' })
       for (const t of trips.filter((t) => t.start_date.startsWith(y))) {
         const spent = yearExp.filter((e) => e.trip_id === t.id && MEAL_CATS.includes(e.category)).reduce((s, e) => s + e.amount, 0)
         const plan = tripDayBudget(t, budgets, settings, priceFor(t.price_key)).lines.filter((l) => MEAL_CATS.includes(l.category)).reduce((s, l) => s + l.amount, 0)
         const upcoming = t.end_date >= today
         const amount = upcoming ? Math.max(spent, plan) : spent
-        if (amount) out.push({ id: t.id, label: t.name, sub: upcoming && amount > spent ? `Planned from your habits · ${gbp(spent)} spent so far` : 'Spent', amount, color: '#F2C46D', planned: upcoming && amount > spent })
+        if (amount) out.push({ date: t.start_date, id: t.id, label: t.name, sub: upcoming && amount > spent ? `Planned from your habits · ${gbp(spent)} spent so far` : 'Spent', amount, color: '#F2C46D', planned: upcoming && amount > spent })
       }
-      return out
+      return out.sort((a, b) => a.date.localeCompare(b.date))
     }
     const out = bookingLines((b) => b.kind === 'car' || b.kind === 'train' || b.kind === 'other')
     for (const t of trips.filter((t) => t.start_date.startsWith(y))) {
       const spent = yearExp.filter((e) => e.trip_id === t.id && !MEAL_CATS.includes(e.category)).reduce((s, e) => s + e.amount, 0)
-      if (spent) out.push({ id: 'x' + t.id, label: `${t.name} extras`, sub: 'Transport, petrol, activities and shopping spent', amount: spent, color: '#5FB3A5' })
+      if (spent) out.push({ date: t.start_date, id: 'x' + t.id, label: `${t.name} extras`, sub: 'Transport, petrol, activities and shopping spent', amount: spent, color: '#5FB3A5' })
     }
-    return out
+    return out.sort((a, b) => a.date.localeCompare(b.date))
   }
 
   const m = META[tab]
