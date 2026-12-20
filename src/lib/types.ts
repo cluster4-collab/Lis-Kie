@@ -92,6 +92,10 @@ export interface Residency {
   uk_prior_resident?: boolean
   uk_ties?: { family?: boolean; accommodation?: boolean; work?: boolean }
   cy_ties?: { work?: boolean; home?: boolean }
+  /** They hold Cyprus residency, so the Cyprus 90-in-180 visitor limit doesn't apply. */
+  cy_resident?: boolean
+  /** UK days entered by hand, keyed by the year a UK tax year starts in. */
+  uk_years?: Record<string, number>
 }
 
 export interface PriceSet {
@@ -108,7 +112,7 @@ export interface PriceSet {
   updated_at?: string
 }
 
-export const HOME_CATEGORIES = ['Groceries', 'Eating out', 'Coffee & drinks', 'Home & bills', 'Transport', 'Petrol', 'Gifts', 'Health', 'Other']
+export const HOME_CATEGORIES = ['Groceries', 'Eating out', 'Coffee & drinks', 'Bills & subscriptions', 'Transport', 'Petrol', 'Gifts', 'Health', 'Other']
 export const TRIP_CATEGORIES = ['Eating out', 'Coffee & drinks', 'Groceries', 'Transport', 'Car & petrol', 'Activities', 'Shopping', 'Other']
 export const ALL_CATEGORIES = Array.from(new Set([...HOME_CATEGORIES, ...TRIP_CATEGORIES]))
 

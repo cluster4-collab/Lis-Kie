@@ -35,8 +35,8 @@ export function useData() {
 }
 
 const DEFAULT_SETTINGS: Settings = {
-  id: 1, home_place: 'Home', home_price_key: 'uk-cotswolds', everyday_budget: null, annual_travel_budget: null,
-  dinners_per_week: 3, lunches_per_week: 2, coffees_per_day: 1, drinks_per_week: 2, dining_style: 1, km_per_day: 60, autopilot: true, annual_stay_budget: null, annual_flight_budget: null, annual_meals_budget: null, annual_misc_budget: null, residency: {},
+  id: 1, home_place: '', home_price_key: null, everyday_budget: null, annual_travel_budget: null,
+  dinners_per_week: 3, lunches_per_week: 2, coffees_per_day: 1, drinks_per_week: 2, dining_style: 1, km_per_day: 60, autopilot: true, annual_stay_budget: null, annual_flight_budget: null, annual_meals_budget: null, annual_misc_budget: null, residency: { cy_resident: true },
 }
 
 const num = <T,>(rows: T[] | null, keys: (keyof T)[]) =>
@@ -67,11 +67,14 @@ export function DataProvider({ session, children }: { session: Session; children
     ])
     const err = [m, t, b, e, ev, bu, s, p].find((r) => r.error)?.error
     setError(err ? err.message : null)
+    const tripsSorted: Trip[] = [...(t.data ?? [])].sort((a: Trip, b: Trip) => a.start_date.localeCompare(b.start_date) || a.end_date.localeCompare(b.end_date))
+    // There's no home base: spending on a day that falls inside a trip belongs to that trip.
+    const tripOn = (day: string) => tripsSorted.filter((x) => x.start_date <= day && x.end_date >= day).at(-1)?.id ?? null
     setState({
       members: m.data ?? [],
-      trips: [...(t.data ?? [])].sort((a: Trip, b: Trip) => a.start_date.localeCompare(b.start_date) || a.end_date.localeCompare(b.end_date)),
+      trips: tripsSorted,
       bookings: num<Booking>(b.data, ['cost', 'due_amount']),
-      expenses: num<Expense>(e.data, ['amount', 'original_amount']),
+      expenses: num<Expense>(e.data, ['amount', 'original_amount']).map((x) => (x.trip_id || x.category === 'Settle up' ? x : { ...x, trip_id: tripOn(x.spent_on) })),
       events: num<CalEvent>(ev.data, ['amount']),
       budgets: num<TripBudget>(bu.data, ['amount']),
       settings: s.data ? num<Settings>([s.data], ['everyday_budget', 'annual_travel_budget', 'annual_stay_budget', 'annual_flight_budget', 'annual_meals_budget', 'annual_misc_budget', 'coffees_per_day'])[0]! : DEFAULT_SETTINGS,

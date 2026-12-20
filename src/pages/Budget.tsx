@@ -5,7 +5,7 @@ import { useData } from '../lib/data'
 import { computeBudget, STYLE_LABELS, tripDays, type Habits } from '../lib/prices'
 import { gbp, gbp2, dateRange, todayISO } from '../lib/format'
 import type { PriceSet } from '../lib/types'
-import { ErrorText, Field, Modal, Seg } from '../components/ui'
+import { Empty, ErrorText, Field, Modal, Seg } from '../components/ui'
 import { SpendDashboard } from '../components/SpendDashboard'
 
 function Stepper({ label, hint, value, unit, cost, onChange, min, max, step = 1 }: {
@@ -77,7 +77,7 @@ export function Budget() {
 function Planner({ params, setParams }: { params: URLSearchParams; setParams: (p: Record<string, string>) => void }) {
   const { trips, bookings, settings, priceFor, budgets, reload, currentTrip } = useData()
   const today = todayISO()
-  const place = params.get('trip') ?? currentTrip?.id ?? trips.find((t) => t.end_date >= today)?.id ?? 'home'
+  const place = params.get('trip') ?? currentTrip?.id ?? trips.find((t) => t.end_date >= today)?.id ?? trips.at(-1)?.id ?? ''
   const trip = trips.find((t) => t.id === place) ?? null
   const price = priceFor(trip ? trip.price_key : settings.home_price_key ?? 'uk-cotswolds')
   const [h, setH] = useState<Habits>({
@@ -122,21 +122,13 @@ function Planner({ params, setParams }: { params: URLSearchParams; setParams: (p
     setMsg(`Saved as the ${trip.name} budget.`)
   }
 
-  async function saveEveryday() {
-    const month = computeBudget(price, h, 30)
-    const v = Math.round(month.reduce((s, l) => s + l.amount, 0) / 10) * 10
-    const { error } = await supabase.from('settings').update({ everyday_budget: v }).eq('id', 1)
-    if (error) return setMsg(error.message)
-    await reload()
-    setMsg(`Everyday budget set to ${gbp(v)} a month.`)
-  }
-
   const set = (k: keyof Habits) => (v: number) => persistHabits({ ...h, [k]: v })
+
+  if (!trips.length) return <Empty title="No trips yet">Add a trip in Trips & stays and the planner prices it for where you'll be.</Empty>
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap gap-2">
-        <button className="pill" aria-pressed={place === 'home'} onClick={() => setParams({ view: 'planner', trip: 'home' })}>At home</button>
         {trips.filter((t) => t.end_date >= today || t.id === place).map((t) => (
           <button key={t.id} className="pill" aria-pressed={place === t.id} onClick={() => setParams({ view: 'planner', trip: t.id })}>{t.name}</button>
         ))}
@@ -146,7 +138,7 @@ function Planner({ params, setParams }: { params: URLSearchParams; setParams: (p
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="font-bold">Prices where you are: {price.label}</p>
-            <p className="text-xs text-muted">{trip ? `From your trip: ${dateRange(trip.start_date, trip.end_date)}` : `Home base · ${settings.home_place}`} · {price.source === 'edited' ? 'your figures' : 'typical local prices, edit if you know better'}</p>
+            <p className="text-xs text-muted">{trip ? `From your trip: ${dateRange(trip.start_date, trip.end_date)}` : 'Pick a trip above'} · {price.source === 'edited' ? 'your figures' : 'typical local prices, edit if you know better'}</p>
           </div>
           <button className="btn-ghost" onClick={() => setEditPrices(true)}>Edit prices</button>
         </div>
@@ -186,7 +178,7 @@ function Planner({ params, setParams }: { params: URLSearchParams; setParams: (p
         <aside className="space-y-6">
           <div className="card">
             <div className="flex items-center justify-between">
-              <p className="font-bold">{trip ? trip.name : 'At home'} · {per}</p>
+              <p className="font-bold">{trip ? trip.name : 'No trip'} · {per}</p>
               <Seg value={view} onChange={setView} options={[{ value: 'week', label: 'Week' }, { value: 'whole', label: trip ? 'Whole trip' : 'Month' }]} />
             </div>
             <p className="mt-3 text-4xl font-extrabold">{gbp(total)}</p>
@@ -202,9 +194,7 @@ function Planner({ params, setParams }: { params: URLSearchParams; setParams: (p
             </ul>
             {trip ? (
               <button className="btn-primary mt-5 w-full" onClick={saveTripBudget}>{saved.length ? 'Update the trip budget' : 'Save as the trip budget'}</button>
-            ) : (
-              <button className="btn-primary mt-5 w-full" onClick={saveEveryday}>Use as our monthly everyday budget</button>
-            )}
+            ) : null}
             {msg && <p className="mt-2 text-sm font-semibold text-teal">{msg}</p>}
           </div>
 

@@ -38,7 +38,7 @@ export function Overview() {
   const unsaved = totals.filter((x) => x.plan.source === 'worked out').length
 
   const month = today.slice(0, 7)
-  const homeMonth = expenses.filter((e) => !e.trip_id && e.category !== 'Settle up' && e.spent_on.startsWith(month))
+  const homeMonth = expenses.filter((e) => e.category !== 'Settle up' && e.spent_on.startsWith(month))
   const homeSpent = homeMonth.reduce((s, e) => s + e.amount, 0)
   const byCat = Object.entries(homeMonth.reduce<Record<string, number>>((m, e) => ({ ...m, [e.category]: (m[e.category] ?? 0) + e.amount }), {}))
     .sort((a, b) => b[1] - a[1])
@@ -206,14 +206,14 @@ export function Overview() {
 
         <section className="card">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold">Everyday spending · {format(now, 'MMMM')}</h2>
+            <h2 className="text-lg font-bold">Spending · {format(now, 'MMMM')}</h2>
             <Link to="/money" className="text-sm font-semibold text-rose underline">See all</Link>
           </div>
           <p className="mt-3 text-3xl font-extrabold">{gbp(homeSpent)} {settings.everyday_budget ? <span className="text-base font-semibold text-muted">of {gbp(settings.everyday_budget)}</span> : null}</p>
           {settings.everyday_budget ? (
             <><div className="mt-2"><Bar value={homeSpent} max={settings.everyday_budget} /></div>
               <p className="mt-1 text-sm text-muted">{gbp(Math.max(0, settings.everyday_budget - homeSpent))} left · {daysLeftInMonth} days</p></>
-          ) : <p className="text-sm text-muted">Set a monthly everyday budget in Settings.</p>}
+          ) : <p className="text-sm text-muted">Set a monthly spending budget in Settings.</p>}
           <ul className="mt-4 space-y-1.5 text-sm">
             {byCat.map(([c, v]) => <li key={c} className="flex justify-between"><span>{c}</span><span className="font-semibold">{gbp(v)}</span></li>)}
           </ul>

@@ -26,7 +26,7 @@ const GROUPS: { label: string; bookings?: (b: Booking) => boolean; expenses?: st
   { label: 'Coffee & drinks', expenses: ['Coffee & drinks'] },
   { label: 'Groceries', expenses: ['Groceries'] },
   { label: 'Activities & shopping', expenses: ['Activities', 'Shopping', 'Gifts'] },
-  { label: 'Home & bills', expenses: ['Home & bills'] },
+  { label: 'Bills & subscriptions', expenses: ['Bills & subscriptions', 'Home & bills'] },
   { label: 'Other', bookings: (b) => b.kind === 'other', expenses: ['Health', 'Other'] },
 ]
 
@@ -109,7 +109,7 @@ export function SpendDashboard() {
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Tile label={`Total for ${year}`} value={gbp(grand)} note="Trips plus everyday spending at home" strong />
+        <Tile label={`Total for ${year}`} value={gbp(grand)} note="Every trip, plus anything spent outside trip dates" strong />
         <Tile label="Trips, all in" value={gbp(tripsTotal)} note={travelBudget ? `${Math.round((tripsTotal / travelBudget) * 100)}% of your ${gbp(travelBudget)} travel budget` : 'Booked, spent and still to come'} />
         <Tile label="Booked and spent so far" value={gbp(tripBooked + tripSpent + homeSpend)} note={`${gbp(tripBooked)} booked · ${gbp(tripSpent + homeSpend)} spent`} />
         <Tile label="Still to come" value={gbp(tripPlanned)} note="Estimates and remaining trip budgets" />
@@ -162,7 +162,7 @@ export function SpendDashboard() {
       <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
         <div className="card">
           <h3 className="text-lg font-bold">By category</h3>
-          <p className="text-sm text-muted">Trips and home together. Solid is booked or spent, light is estimated.</p>
+          <p className="text-sm text-muted">Across all trips. Solid is booked or spent, light is estimated.</p>
           <ul className="mt-4 space-y-3">
             {[...groups, { label: 'Day-to-day still planned', actual: 0, est: dayPlanLeft, total: dayPlanLeft }].filter((g) => g.total > 0.5).sort((a, b) => b.total - a.total).map((g) => (
               <li key={g.label}>
@@ -195,7 +195,7 @@ export function SpendDashboard() {
               {(looseBooked + looseEst) > 0 && (
                 <tr className="border-t border-line"><td className="py-2 font-semibold">Other bookings</td><td className="text-right tabular-nums">{gbp(looseBooked)}</td><td className="text-right">–</td><td className="text-right tabular-nums">{gbp(looseEst)}</td><td className="text-right font-bold tabular-nums">{gbp(looseBooked + looseEst)}</td></tr>
               )}
-              <tr className="border-t border-line"><td className="py-2 font-semibold">Everyday at home</td><td className="text-right">–</td><td className="text-right tabular-nums">{gbp(homeSpend)}</td><td className="text-right">–</td><td className="text-right font-bold tabular-nums">{gbp(homeSpend)}</td></tr>
+              {homeSpend > 0 && <tr className="border-t border-line"><td className="py-2 font-semibold">Not on a trip</td><td className="text-right">–</td><td className="text-right tabular-nums">{gbp(homeSpend)}</td><td className="text-right">–</td><td className="text-right font-bold tabular-nums">{gbp(homeSpend)}</td></tr>}
               <tr className="border-t-2 border-ink font-bold">
                 <td className="py-2">Total</td>
                 <td className="text-right tabular-nums">{gbp(tripBooked)}</td>

@@ -27,7 +27,7 @@ export function EventForm({ onClose, existing, date }: { onClose: () => void; ex
   return (
     <Modal title={existing ? 'Edit calendar item' : 'Add to calendar'} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
-        <Seg value={kind} onChange={setKind} options={[{ value: 'other', label: 'Plan' }, { value: 'payment', label: 'Payment due' }, { value: 'bill', label: 'Home bill' }]} />
+        <Seg value={kind} onChange={setKind} options={[{ value: 'other', label: 'Plan' }, { value: 'payment', label: 'Payment due' }, { value: 'bill', label: 'Bill' }]} />
         <Field label="What"><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus /></Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Date"><input type="date" className="input" value={eventDate} onChange={(e) => setEventDate(e.target.value)} /></Field>

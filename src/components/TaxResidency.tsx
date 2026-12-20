@@ -70,7 +70,12 @@ export function TaxResidency({ days, year }: { days: DayRecord[]; year: number }
   const [ukFrom, ukTo, ukLabel] = ukTaxYear(year)
   const uk = countryDays(days, 'uk', ukFrom, ukTo)
   const leaver = r.uk_prior_resident !== false
-  const prevUk = [1, 2].map((k) => { const [f, t] = ukTaxYear(year - k); return countryDays(days, 'uk', f, t) })
+  const ukPrev = [1, 2].map((k) => {
+    const [f, t, l] = ukTaxYear(year - k)
+    const entered = r.uk_years?.[String(year - k)]
+    return { key: String(year - k), label: l, days: entered ?? countryDays(days, 'uk', f, t), entered: entered !== undefined }
+  })
+  const prevUk = ukPrev.map((y) => y.days)
   const other = busiestOther(days, 'uk', ukFrom, ukTo)
   const ties = {
     family: !!r.uk_ties?.family, accommodation: !!r.uk_ties?.accommodation, work: !!r.uk_ties?.work,
@@ -133,6 +138,8 @@ export function TaxResidency({ days, year }: { days: DayRecord[]; year: number }
             <Toggle checked={ties.family} onChange={(v) => update({ ...r, uk_ties: { ...r.uk_ties, family: v } })}>Spouse, partner or child under 18 is UK resident</Toggle>
             <Toggle checked={ties.work} onChange={(v) => update({ ...r, uk_ties: { ...r.uk_ties, work: v } })}>40+ days working in the UK</Toggle>
           </div>
+          <YearInputs title="UK days in earlier tax years" hint="For the 90-day tie. Add them if you spent time in the UK before your trips in the app."
+            years={ukPrev} onSave={(next) => update({ ...r, uk_years: next })} current={r.uk_years} cols={2} />
         </div>
 
         {/* Cyprus */}
@@ -149,12 +156,12 @@ export function TaxResidency({ days, year }: { days: DayRecord[]; year: number }
             <Check ok={sixty.days}>At least 60 days in Cyprus ({cy})</Check>
             <Check ok={sixty.other}>No more than 183 days in any other single country{cyOther ? ` (most is ${label(cyOther.country)}, ${cyOther.days} days)` : ''}</Check>
             <Check ok={sixty.work}>A Cyprus job, business or directorship of a Cyprus-resident company all year</Check>
-            <Check ok={sixty.home}>A home in Cyprus, owned or rented, kept for the whole year</Check>
+            <Check ok={sixty.home}>A home in Cyprus kept for the year (your accountant confirmed Airbnb stays count)</Check>
           </ul>
           <div className="space-y-1.5 rounded-2xl bg-grey-tint p-3 text-xs">
             <p className="font-bold">Your answers</p>
             <Toggle checked={sixty.work} onChange={(v) => update({ ...r, cy_ties: { ...r.cy_ties, work: v } })}>Cyprus job, business or directorship for the whole year</Toggle>
-            <Toggle checked={sixty.home} onChange={(v) => update({ ...r, cy_ties: { ...r.cy_ties, home: v } })}>Cyprus home kept for the whole year</Toggle>
+            <Toggle checked={sixty.home} onChange={(v) => update({ ...r, cy_ties: { ...r.cy_ties, home: v } })}>Cyprus home for the year (Airbnb counts, per our accountant)</Toggle>
           </div>
           <p className="text-xs text-muted">Before 2026 the 60-day rule also needed you not to be tax resident anywhere else. Advisers report that condition was dropped from 1 Jan 2026; confirm it applies to you.</p>
         </div>
@@ -173,26 +180,36 @@ export function TaxResidency({ days, year }: { days: DayRecord[]; year: number }
             <Check ok={zaTotal > 915}>More than 915 days in total over those 5 years ({zaTotal})</Check>
           </ul>
           <p className="text-xs text-muted">You'd need all three to become resident this way. Once resident, 330 days in a row outside South Africa ends it. Being "ordinarily resident" (South Africa being your real home) is a separate test this can't measure.</p>
-          <div className="rounded-2xl bg-grey-tint p-3 text-xs">
-            <p className="font-bold">Earlier years</p>
-            <p className="mb-2 text-muted">Add days for years before your trips in the app, so the 5-year test is right.</p>
-            <div className="grid grid-cols-5 gap-1.5">
-              {zaPrev.map((y) => (
-                <label key={y.end} className="text-center">
-                  <span className="block text-[10px] font-semibold text-muted">{y.label}</span>
-                  <input className="w-full rounded-lg border border-line bg-white px-1 py-1 text-center text-sm tabular-nums" inputMode="numeric"
-                    defaultValue={y.entered ? y.days : ''} placeholder={String(y.days)}
-                    onBlur={(e) => {
-                      const v = e.target.value.trim()
-                      const next = { ...(r.za_years ?? {}) }
-                      if (v === '') delete next[String(y.end)]; else next[String(y.end)] = Math.max(0, Math.round(Number(v) || 0))
-                      if (JSON.stringify(next) !== JSON.stringify(r.za_years ?? {})) update({ ...r, za_years: next })
-                    }} />
-                </label>
-              ))}
-            </div>
-          </div>
+          <YearInputs title="Earlier years" hint="Add South African days for years before your trips in the app, so the 5-year test is right."
+            years={zaPrev.map((y) => ({ key: String(y.end), label: y.label, days: y.days, entered: y.entered }))} onSave={(next) => update({ ...r, za_years: next })} current={r.za_years} cols={5} />
         </div>
+      </div>
+    </div>
+  )
+}
+
+function YearInputs({ title, hint, years, current, onSave, cols }: {
+  title: string; hint: string; years: { key: string; label: string; days: number; entered: boolean }[]
+  current: Record<string, number> | undefined; onSave: (next: Record<string, number>) => void; cols: number
+}) {
+  return (
+    <div className="rounded-2xl bg-grey-tint p-3 text-xs">
+      <p className="font-bold">{title}</p>
+      <p className="mb-2 text-muted">{hint}</p>
+      <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+        {years.map((y) => (
+          <label key={y.key} className="text-center">
+            <span className="block text-[10px] font-semibold text-muted">{y.label}</span>
+            <input className="w-full rounded-lg border border-line bg-white px-1 py-1 text-center text-sm tabular-nums" inputMode="numeric"
+              defaultValue={y.entered ? y.days : ''} placeholder={String(y.days)}
+              onBlur={(e) => {
+                const v = e.target.value.trim()
+                const next = { ...(current ?? {}) }
+                if (v === '') delete next[y.key]; else next[y.key] = Math.max(0, Math.round(Number(v) || 0))
+                if (JSON.stringify(next) !== JSON.stringify(current ?? {})) onSave(next)
+              }} />
+          </label>
+        ))}
       </div>
     </div>
   )

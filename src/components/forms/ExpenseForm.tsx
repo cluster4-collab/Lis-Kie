@@ -88,7 +88,7 @@ export function ExpenseForm({ onClose, existing }: { onClose: () => void; existi
           <Field label="Date"><input type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
           <Field label="Where">
             <select className="input" value={tripId} onChange={(e) => setTripId(e.target.value)}>
-              <option value="">At home</option>
+              <option value="">Not on a trip</option>
               {trips.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
           </Field>

@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
-import { format, parseISO, subDays } from 'date-fns'
+import { addDays, format, parseISO, subDays } from 'date-fns'
 import { AlertTriangle, CheckCircle2, ExternalLink, Info, XCircle } from 'lucide-react'
 import { useData } from '../lib/data'
+import { supabase } from '../lib/supabase'
 import { fmt, todayISO } from '../lib/format'
 import {
-  CLOSE_AT, LIMIT, WINDOW, ZONE_LABEL, dayMap, earliestFit, homeZone, rolling, statusOf, stayChecks,
+  CLOSE_AT, LIMIT, WINDOW, ZONE_LABEL, dayMap, earliestFit, rolling, statusOf, stayChecks,
   type DayRecord, type RollingPoint, type StayCheck, type Status, type Zone,
 } from '../lib/residency'
 import { Empty } from '../components/ui'
@@ -34,7 +35,12 @@ export function StatusPill({ status, small }: { status: Status; small?: boolean 
 }
 
 export function Days() {
-  const { trips, settings } = useData()
+  const { trips, settings, reload } = useData()
+  const resident = settings.residency?.cy_resident !== false
+  async function setResident(v: boolean) {
+    await supabase.from('settings').update({ residency: { ...(settings.residency ?? {}), cy_resident: v } }).eq('id', 1)
+    await reload()
+  }
   const today = todayISO()
   const years = useMemo(() => {
     const ys = new Set<number>([Number(today.slice(0, 4))])
@@ -52,12 +58,19 @@ export function Days() {
   const yFrom = `${year}-01-01`, yTo = `${year}-12-31`
   const from = `${year - 5}-03-01`
   const to = `${year + 1}-04-05`
-  const days = useMemo(() => dayMap(trips, settings, from, to, { cyprusSchengenFrom: joins ? CYPRUS_JOIN : null }), [trips, settings, from, to, joins])
+  const days = useMemo(() => dayMap(trips, from, to, { cyprusSchengenFrom: joins && !resident ? CYPRUS_JOIN : null }), [trips, from, to, joins, resident])
   const inYear = days.filter((d) => d.date >= yFrom && d.date <= yTo)
 
   const yearTrips = trips.filter((t) => t.end_date >= yFrom && t.start_date <= yTo)
 
-  const zones = SERIES.map(({ zone, color }) => {
+  const unplanned = inYear.filter((d) => d.unplanned)
+  const gaps: [string, string][] = []
+  for (const d of unplanned) {
+    const last = gaps.at(-1)
+    if (last && format(addDays(parseISO(last[1]), 1), 'yyyy-MM-dd') === d.date) last[1] = d.date
+    else gaps.push([d.date, d.date])
+  }
+  const allZones = SERIES.map(({ zone, color }) => {
     const r = rolling(days, zone)
     const pts = r.filter((p) => p.date >= yFrom && p.date <= yTo)
     const peak = pts.reduce((m, p) => (p.used > m.used ? p : m), { date: yFrom, used: 0 })
@@ -66,11 +79,13 @@ export function Days() {
     return { zone, color, pts, peak, now, stays, any: pts.some((p) => p.used > 0) }
   })
 
+  const zones = allZones.filter((z) => !(resident && z.zone === 'cyprus'))
+
   const months = Array.from({ length: 12 }, (_, m) => {
     const mm = `${year}-${String(m + 1).padStart(2, '0')}`
     const ds = inYear.filter((d) => d.date.startsWith(mm))
     const c = (z: Zone) => ds.filter((d) => d.zones.has(z)).length
-    return { mm, uk: c('uk'), schengen: c('schengen'), cyprus: c('cyprus'), za: c('south-africa'), other: c('other') + c('ireland') }
+    return { mm, uk: c('uk'), schengen: c('schengen'), cyprus: c('cyprus'), za: c('south-africa'), other: c('other') + c('ireland'), unplanned: c('unplanned') }
   })
 
   return (
@@ -79,7 +94,7 @@ export function Days() {
         <div>
           <p className="eyebrow">Stay summary</p>
           <h1 className="display text-3xl font-semibold md:text-4xl">Days in country</h1>
-          <p className="mt-1 text-sm text-muted">Worked out from your trip dates. Days with no trip, including before your first trip, count as home ({ZONE_LABEL[homeZone(settings)]}).</p>
+          <p className="mt-1 text-sm text-muted">Worked out from your trip dates. You have no home base, so days without a trip show as not planned yet.</p>
         </div>
         <div className="ml-auto flex items-center gap-1">
           <button className="btn-ghost px-3" disabled={year <= years[0]!} onClick={() => setYear(year - 1)} aria-label="Previous year">‹</button>
@@ -89,14 +104,23 @@ export function Days() {
       </div>
 
       {!trips.length ? <Empty title="No trips yet">Add your trips and this page counts your days in the UK, Cyprus, South Africa and the Schengen area.</Empty> : (<>
+        {unplanned.length > 0 && (
+          <div className="card flex flex-wrap items-center gap-3 border-[#fbb315]/50 bg-[#fffaf0]">
+            <AlertTriangle size={20} className="shrink-0 text-[#b07800]" />
+            <p className="min-w-0 flex-1 text-sm"><b>{unplanned.length} {unplanned.length === 1 ? 'day' : 'days'} in {year} with no trip yet:</b> {gaps.map(([a, b]) => a === b ? fmt(a, 'd MMM') : `${fmt(a, 'd MMM')} to ${fmt(b, 'd MMM')}`).join(', ')}. Add trips for them so every count below is right.</p>
+          </div>
+        )}
+
         <TaxResidency days={days} year={year} />
 
         <div>
           <h2 className="text-xl font-bold">Travel limits: {LIMIT} days in any {WINDOW}</h2>
-          <p className="text-sm text-muted">How long a UK passport lets you stay. Schengen and Cyprus are counted separately.</p>
+          <p className="text-sm text-muted">{resident ? 'How long a UK passport lets you stay in the Schengen area. As residents, you have no limit in Cyprus.' : 'How long a UK passport lets you stay. Schengen and Cyprus are counted separately.'}</p>
         </div>
         <div className="grid gap-4 md:grid-cols-2">
-          {zones.map((z) => <ZoneCard key={z.zone} z={z} year={year} joins={joins} />)}
+          {allZones.map((z) => z.zone === 'cyprus' && resident
+            ? <ResidentCard key={z.zone} onChange={setResident} />
+            : <ZoneCard key={z.zone} z={z} year={year} joins={joins} resident={resident} onResident={setResident} />)}
         </div>
 
         <div className="card">
@@ -109,13 +133,13 @@ export function Days() {
               {zones.filter((z) => z.any).map((z) => <span key={z.zone} className="flex items-center gap-2"><span className="h-[3px] w-5 rounded-full" style={{ background: z.color }} />{ZONE_LABEL[z.zone]}</span>)}
             </div>
           </div>
-          <RollingChart series={zones} year={year} today={today} />
+          <RollingChart series={zones} year={year} today={today} what={resident ? 'Schengen' : 'Schengen or Cyprus'} />
         </div>
 
         <div className="card">
           <h2 className="text-lg font-bold">Stay by stay</h2>
           <p className="text-sm text-muted">Every stay in {year} that counts toward a {LIMIT}-in-{WINDOW} limit.</p>
-          {zones.every((z) => !z.stays.length) ? <p className="mt-4 text-sm text-muted">No Schengen or Cyprus stays in {year}.</p> : (
+          {zones.every((z) => !z.stays.length) ? <p className="mt-4 text-sm text-muted">No {resident ? 'Schengen' : 'Schengen or Cyprus'} stays in {year}.</p> : (
             <ul className="mt-4 divide-y divide-line">
               {zones.flatMap((z) => z.stays.map((s) => ({ ...s, color: z.color }))).sort((a, b) => a.trip.start_date.localeCompare(b.trip.start_date)).map((s) => {
                 return (
@@ -140,18 +164,18 @@ export function Days() {
 
         <div className="card overflow-x-auto">
           <h2 className="text-lg font-bold">Month by month</h2>
-          <table className="mt-3 w-full min-w-[480px] text-sm">
-            <thead><tr className="text-left text-muted"><th className="py-2 font-semibold">Month</th><th className="text-right font-semibold">UK</th><th className="text-right font-semibold">Schengen</th><th className="text-right font-semibold">Cyprus</th><th className="text-right font-semibold">South Africa</th><th className="text-right font-semibold">Elsewhere</th></tr></thead>
+          <table className="mt-3 w-full min-w-[560px] text-sm">
+            <thead><tr className="text-left text-muted"><th className="py-2 font-semibold">Month</th><th className="text-right font-semibold">UK</th><th className="text-right font-semibold">Schengen</th><th className="text-right font-semibold">Cyprus</th><th className="text-right font-semibold">South Africa</th><th className="text-right font-semibold">Elsewhere</th><th className="text-right font-semibold">Not planned</th></tr></thead>
             <tbody>
               {months.map((m) => (
                 <tr key={m.mm} className="border-t border-line">
                   <td className="py-2 font-semibold">{fmt(m.mm + '-01', 'MMMM')}</td>
-                  {[m.uk, m.schengen, m.cyprus, m.za, m.other].map((v, i) => <td key={i} className={`text-right tabular-nums ${v ? '' : 'text-muted'}`}>{v || '–'}</td>)}
+                  {[m.uk, m.schengen, m.cyprus, m.za, m.other, m.unplanned].map((v, i) => <td key={i} className={`text-right tabular-nums ${v ? '' : 'text-muted'}`}>{v || '–'}</td>)}
                 </tr>
               ))}
               <tr className="border-t-2 border-ink font-bold">
                 <td className="py-2">Total</td>
-                {(['uk', 'schengen', 'cyprus', 'za', 'other'] as const).map((k) => <td key={k} className="text-right tabular-nums">{months.reduce((s, m) => s + m[k], 0)}</td>)}
+                {(['uk', 'schengen', 'cyprus', 'za', 'other', 'unplanned'] as const).map((k) => <td key={k} className="text-right tabular-nums">{months.reduce((s, m) => s + m[k], 0)}</td>)}
               </tr>
             </tbody>
           </table>
@@ -164,7 +188,7 @@ export function Days() {
             <div className="space-y-2 text-sm">
               <p className="font-bold">How this is counted, and why it's only a guide</p>
               <p>On a UK passport you can spend up to {LIMIT} days in any {WINDOW}-day period in the Schengen area, added up across all Schengen countries. Any part of a day counts as a full day, so arrival and departure days both count.</p>
-              <p>Cyprus is in the EU but not yet in Schengen. It keeps its own separate {LIMIT}-in-{WINDOW} count and still stamps passports by hand, so Cyprus days don't use up your Schengen days today. Cyprus aims to join Schengen in 2027, with 1 July 2027 the target, but no date has been confirmed.</p>
+              <p>Cyprus is in the EU but not yet in Schengen, and aims to join in 2027 (1 July 2027 is the target, not confirmed). {resident ? 'As Cyprus residents, your days in Cyprus don\'t count toward the Schengen limit, before or after Cyprus joins. Only days in other Schengen countries do.' : `Visitors get a separate ${LIMIT}-in-${WINDOW} count in Cyprus, and Cyprus days don't use up Schengen days.`}</p>
               <p>The EU's Entry/Exit System now records UK passports at Schengen borders, so overstays are spotted automatically. ETIAS, a €20 online travel permit, is expected in 2027. Cyprus isn't on the Entry/Exit System but will need ETIAS.</p>
               <p>"Cutting it close" means {CLOSE_AT} days or more. Dates come from your trips, so keep trip start and end dates matched to your real flights. Check the official rules before you book.</p>
               <div className="flex flex-wrap gap-2 pt-1">
@@ -173,10 +197,10 @@ export function Days() {
               </div>
             </div>
           </div>
-          <label className="flex cursor-pointer items-center gap-3 rounded-2xl bg-sand p-3 text-sm">
+          {!resident && <label className="flex cursor-pointer items-center gap-3 rounded-2xl bg-sand p-3 text-sm">
             <input type="checkbox" checked={joins} onChange={toggleJoins} className="h-4 w-4 accent-[#e0475b]" />
             <span><b>What if Cyprus joins Schengen on 1 July 2027?</b> From then on, Cyprus days count as Schengen days.</span>
-          </label>
+          </label>}
         </div>
       </>)}
     </div>
@@ -197,7 +221,21 @@ function overAdvice(s: StayCheck, days: DayRecord[]): string {
 
 type ZoneSummary = { zone: Zone; color: string; pts: RollingPoint[]; peak: RollingPoint; now: number | null; stays: ReturnType<typeof stayChecks>; any: boolean }
 
-function ZoneCard({ z, year, joins }: { z: ZoneSummary; year: number; joins: boolean }) {
+function ResidentCard({ onChange }: { onChange: (v: boolean) => void }) {
+  return (
+    <div className="card">
+      <div className="flex items-start gap-2">
+        <p className="text-sm font-semibold text-muted">Cyprus</p>
+        <span className="ml-auto"><StatusPill status="fine" small /></span>
+      </div>
+      <p className="mt-1 text-2xl font-extrabold">Residents, no day limit</p>
+      <p className="mt-2 text-sm">You hold Cyprus residency, so the {LIMIT}-in-{WINDOW} visitor limit doesn't apply in Cyprus. Keep your residence permits valid and carry them when you travel.</p>
+      <label className="mt-3 flex cursor-pointer items-center gap-2 text-xs text-muted"><input type="checkbox" className="h-4 w-4 accent-[#e0475b]" checked onChange={() => onChange(false)} /> We hold Cyprus residency</label>
+    </div>
+  )
+}
+
+function ZoneCard({ z, year, joins, resident, onResident }: { z: ZoneSummary; year: number; joins: boolean; resident: boolean; onResident: (v: boolean) => void }) {
   const status = statusOf(z.peak.used)
   const firstOver = z.stays.find((s) => s.firstOver)?.firstOver
   return (
@@ -220,15 +258,18 @@ function ZoneCard({ z, year, joins }: { z: ZoneSummary; year: number; joins: boo
       </>) : (
         <p className="mt-2 text-sm text-muted">{z.zone === 'cyprus' && joins ? 'Counted as Schengen from 1 July 2027 in this view.' : `No days here in ${year}, so all ${LIMIT} are free.`}</p>
       )}
+      {z.zone === 'cyprus' && !resident && (
+        <label className="mt-3 flex cursor-pointer items-center gap-2 text-xs text-muted"><input type="checkbox" className="h-4 w-4 accent-[#e0475b]" checked={false} onChange={() => onResident(true)} /> We hold Cyprus residency</label>
+      )}
     </div>
   )
 }
 
-function RollingChart({ series, year, today }: { series: ZoneSummary[]; year: number; today: string }) {
+function RollingChart({ series, year, today, what }: { series: ZoneSummary[]; year: number; today: string; what: string }) {
   const [hover, setHover] = useState<number | null>(null)
   const shown = series.filter((s) => s.any)
   const n = shown[0]?.pts.length ?? 0
-  if (!shown.length || !n) return <p className="mt-4 text-sm text-muted">No Schengen or Cyprus days in {year}.</p>
+  if (!shown.length || !n) return <p className="mt-4 text-sm text-muted">No {what} days in {year}.</p>
   const narrow = typeof window !== 'undefined' && window.innerWidth < 640
   const W = narrow ? 420 : 960, H = narrow ? 280 : 260, L = 36, R = 12, T = 12, B = 28
   const max = Math.max(100, ...shown.map((s) => s.peak.used + 5))

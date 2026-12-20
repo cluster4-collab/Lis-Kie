@@ -1,5 +1,5 @@
 import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns'
-import type { Settings, Trip } from './types'
+import type { Trip } from './types'
 import { guessPriceKey } from './prices'
 
 // Where each day is spent, for the UK day count and the 90-in-180 rules.
@@ -9,7 +9,7 @@ import { guessPriceKey } from './prices'
 //   It is expected to join Schengen in 2027 (target 1 July 2027, not yet confirmed).
 // - Any part of a day in the country counts as a full day, arrival and departure days included.
 
-export type Zone = 'uk' | 'schengen' | 'cyprus' | 'ireland' | 'south-africa' | 'other'
+export type Zone = 'uk' | 'schengen' | 'cyprus' | 'ireland' | 'south-africa' | 'other' | 'unplanned'
 
 export const ZONE_LABEL: Record<Zone, string> = {
   uk: 'United Kingdom',
@@ -18,6 +18,7 @@ export const ZONE_LABEL: Record<Zone, string> = {
   ireland: 'Ireland',
   'south-africa': 'South Africa',
   other: 'Elsewhere',
+  unplanned: 'Not planned yet',
 }
 
 export const ZONE_OPTIONS: { value: Zone; label: string }[] = [
@@ -65,14 +66,6 @@ export function tripZone(trip: Trip): Zone {
   return isZone(trip.country) ? trip.country : autoZone(trip)
 }
 
-export function homeZone(settings: Settings): Zone {
-  const key = settings.home_price_key
-  if (!key || key.startsWith('uk')) return 'uk'
-  if (key === 'cyprus') return 'cyprus'
-  if (key === 'ireland') return 'ireland'
-  if (key === 'south-africa') return 'south-africa'
-  return SCHENGEN_KEYS.has(key) ? 'schengen' : 'other'
-}
 
 /** A single country for the trip, for "days in any one country" counts. */
 export function tripCountry(trip: Trip): string {
@@ -83,18 +76,14 @@ export function tripCountry(trip: Trip): string {
   return key ?? `place:${trip.place.trim().toLowerCase()}`
 }
 
-export function homeCountry(settings: Settings): string {
-  const key = settings.home_price_key
-  if (!key || key.startsWith('uk')) return 'uk'
-  return key.startsWith('usa') ? 'usa' : key
-}
 
 export interface DayRecord {
   date: string
   zones: Set<Zone>
   countries: Set<string>
   trips: Trip[]
-  home: boolean
+  /** No trip covers this day, so we don't know where you are. */
+  unplanned: boolean
 }
 
 export interface Options {
@@ -104,9 +93,8 @@ export interface Options {
 
 const iso = (d: Date) => format(d, 'yyyy-MM-dd')
 
-/** One record per day from `from` to `to`, inclusive. Days with no trip are spent at home. */
-export function dayMap(trips: Trip[], settings: Settings, from: string, to: string, opts: Options): DayRecord[] {
-  const home = homeZone(settings)
+/** One record per day from `from` to `to`, inclusive. Days with no trip are marked unplanned (there's no home base). */
+export function dayMap(trips: Trip[], from: string, to: string, opts: Options): DayRecord[] {
   const out: DayRecord[] = []
   const start = parseISO(from)
   const n = differenceInCalendarDays(parseISO(to), start)
@@ -114,14 +102,14 @@ export function dayMap(trips: Trip[], settings: Settings, from: string, to: stri
     const date = iso(addDays(start, i))
     const on = trips.filter((t) => t.start_date <= date && t.end_date >= date)
     const zones = new Set<Zone>()
-    const countries = new Set<string>(on.length ? on.map(tripCountry) : [homeCountry(settings)])
+    const countries = new Set<string>(on.length ? on.map(tripCountry) : ['unplanned'])
     for (const t of on) {
       let z = tripZone(t)
       if (z === 'cyprus' && opts.cyprusSchengenFrom && date >= opts.cyprusSchengenFrom) z = 'schengen'
       zones.add(z)
     }
-    if (!on.length) zones.add(home)
-    out.push({ date, zones, countries, trips: on, home: !on.length })
+    if (!on.length) zones.add('unplanned')
+    out.push({ date, zones, countries, trips: on, unplanned: !on.length })
   }
   return out
 }
@@ -192,7 +180,7 @@ export function countryDays(days: DayRecord[], country: string, from: string, to
 /** The country, other than `except`, with the most days in the range. */
 export function busiestOther(days: DayRecord[], except: string, from: string, to: string): { country: string; days: number } | null {
   const tally = new Map<string, number>()
-  for (const d of days) if (d.date >= from && d.date <= to) for (const c of d.countries) if (c !== except) tally.set(c, (tally.get(c) ?? 0) + 1)
+  for (const d of days) if (d.date >= from && d.date <= to) for (const c of d.countries) if (c !== except && c !== 'unplanned') tally.set(c, (tally.get(c) ?? 0) + 1)
   let best: { country: string; days: number } | null = null
   for (const [country, n] of tally) if (!best || n > best.days) best = { country, days: n }
   return best

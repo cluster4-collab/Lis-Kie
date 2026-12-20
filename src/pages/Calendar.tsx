@@ -141,7 +141,7 @@ export function Calendar() {
             </div>
           </div>
           <aside className="card h-fit">
-            <p className="text-sm font-semibold text-rose-dark">{pickedTrip ? pickedTrip.name : 'At home'}</p>
+            <p className="text-sm font-semibold text-rose-dark">{pickedTrip ? pickedTrip.name : 'No trip planned'}</p>
             <h2 className="text-xl font-extrabold">{fmt(picked, 'EEEE d MMMM')}</h2>
             {pickedStay && <p className="mt-1 text-sm text-muted">Staying at {pickedStay.title}</p>}
             <ul className="mt-4 space-y-3">

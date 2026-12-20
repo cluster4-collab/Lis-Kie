@@ -4,10 +4,8 @@ import { useData } from '../lib/data'
 import { ErrorText, Field } from '../components/ui'
 
 export function SettingsPage() {
-  const { me, members, settings, prices, reload } = useData()
+  const { me, members, settings, reload } = useData()
   const [name, setName] = useState(me?.display_name ?? '')
-  const [homePlace, setHomePlace] = useState(settings.home_place)
-  const [homeKey, setHomeKey] = useState(settings.home_price_key ?? 'uk-cotswolds')
   const [everyday, setEveryday] = useState(settings.everyday_budget != null ? String(settings.everyday_budget) : '')
   const [annual, setAnnual] = useState(settings.annual_travel_budget != null ? String(settings.annual_travel_budget) : '')
   const [newEmail, setNewEmail] = useState('')
@@ -23,7 +21,6 @@ export function SettingsPage() {
     const r1 = me && name.trim() && name.trim() !== me.display_name
       ? await supabase.from('members').update({ display_name: name.trim() }).eq('email', me.email) : { error: null }
     const r2 = await supabase.from('settings').update({
-      home_place: homePlace.trim() || 'Home', home_price_key: homeKey,
       everyday_budget: everyday ? Number(everyday) : null, annual_travel_budget: annual ? Number(annual) : null,
       updated_at: new Date().toISOString(),
     }).eq('id', 1)
@@ -56,13 +53,7 @@ export function SettingsPage() {
       <form onSubmit={saveAll} className="card space-y-4">
         <Field label="Your name in the app"><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Home is"><input className="input" value={homePlace} onChange={(e) => setHomePlace(e.target.value)} /></Field>
-          <Field label="Price home costs like">
-            <select className="input" value={homeKey} onChange={(e) => setHomeKey(e.target.value)}>
-              {prices.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
-            </select>
-          </Field>
-          <Field label="Everyday budget a month (£)"><input className="input" inputMode="decimal" value={everyday} onChange={(e) => setEveryday(e.target.value.replace(/[^0-9.]/g, ''))} /></Field>
+          <Field label="Spending budget a month (£)"><input className="input" inputMode="decimal" value={everyday} onChange={(e) => setEveryday(e.target.value.replace(/[^0-9.]/g, ''))} /></Field>
           <Field label="2027 travel budget (£)"><input className="input" inputMode="decimal" value={annual} onChange={(e) => setAnnual(e.target.value.replace(/[^0-9.]/g, ''))} /></Field>
         </div>
         <button className="btn-primary">Save settings</button>

@@ -12,7 +12,7 @@ type Key = 'stays' | 'flights' | 'meals' | 'misc'
 const META: Record<Key, { label: string; field: keyof Settings; icon: typeof Plane; ask: string; color: string }> = {
   stays: { label: 'Stays', field: 'annual_stay_budget', icon: BedDouble, ask: 'Airbnbs, Booking.com and any swap deposits together.', color: '#E58A96' },
   flights: { label: 'Flights', field: 'annual_flight_budget', icon: Plane, ask: 'Every flight you book this year.', color: '#2D5DA8' },
-  meals: { label: 'Meals', field: 'annual_meals_budget', icon: UtensilsCrossed, ask: 'Eating out, coffee and drinks, and groceries, at home and away.', color: '#E0A030' },
+  meals: { label: 'Meals', field: 'annual_meals_budget', icon: UtensilsCrossed, ask: 'Eating out, coffee and drinks, and groceries, on every trip.', color: '#E0A030' },
   misc: { label: 'Misc', field: 'annual_misc_budget', icon: Car, ask: 'Car hire, trains, petrol, activities and other trip extras.', color: '#5FB3A5' },
 }
 
@@ -40,7 +40,7 @@ export function StayBudget({ year = 2027, onOpen }: { year?: number; onOpen?: (b
     if (k === 'meals') {
       const out: Line[] = []
       const home = yearExp.filter((e) => !e.trip_id && MEAL_CATS.includes(e.category)).reduce((s, e) => s + e.amount, 0)
-      if (home) out.push({ date: '0000', id: 'home', label: 'At home', sub: 'Groceries, eating out and coffee so far', amount: home, color: '#E0A030' })
+      if (home) out.push({ date: '0000', id: 'home', label: 'Not on a trip', sub: 'Groceries, eating out and coffee outside trip dates', amount: home, color: '#E0A030' })
       for (const t of trips.filter((t) => t.start_date.startsWith(y))) {
         const spent = yearExp.filter((e) => e.trip_id === t.id && MEAL_CATS.includes(e.category)).reduce((s, e) => s + e.amount, 0)
         const plan = tripDayBudget(t, budgets, settings, priceFor(t.price_key)).lines.filter((l) => MEAL_CATS.includes(l.category)).reduce((s, l) => s + l.amount, 0)
