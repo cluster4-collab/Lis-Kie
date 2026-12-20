@@ -5,6 +5,7 @@ import { agendaItems, stayOn, type AgendaItem } from '../lib/agenda'
 import { fmt, iso, todayISO } from '../lib/format'
 import { KIND_META } from '../lib/types'
 import { EventForm } from '../components/forms/EventForm'
+import { tripColor } from '../lib/tripColors'
 import { BookingDetail } from '../components/BookingDetail'
 import { Seg } from '../components/ui'
 
@@ -53,14 +54,17 @@ export function Calendar() {
         {(['flight', 'airbnb', 'booking', 'swap'] as const).map((k) => <span key={k} className={`chip ${KIND_META[k].tint} ${KIND_META[k].ink}`}>{KIND_META[k].label}</span>)}
         <span className="chip bg-amber-tint text-amber">Payment due</span>
       </div>
+      {view !== 'list' && (
+        <div className="flex flex-wrap gap-2">
+            {trips.filter((t) => t.start_date.slice(0, 4) <= format(month, 'yyyy') && t.end_date.slice(0, 4) >= format(month, 'yyyy')).map((t) => (
+              <span key={t.id} className="chip gap-1.5" style={{ background: tripColor(t, trips)!.tint, color: tripColor(t, trips)!.ink }}><span className="h-2 w-2 rounded-full" style={{ background: tripColor(t, trips)!.solid }} />{t.name} · {fmt(t.start_date, 'd MMM')} to {fmt(t.end_date, 'd MMM')}</span>
+            ))}
+          </div>
+      )}
 
       {view === 'year' ? (
         <div className="space-y-4">
-          <div className="flex flex-wrap gap-2">
-            {trips.filter((t) => t.start_date.slice(0, 4) <= format(month, 'yyyy') && t.end_date.slice(0, 4) >= format(month, 'yyyy')).map((t) => (
-              <span key={t.id} className="chip bg-rose-tint text-rose-dark">{t.name} · {fmt(t.start_date, 'd MMM')} to {fmt(t.end_date, 'd MMM')}</span>
-            ))}
-          </div>
+
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {Array.from({ length: 12 }, (_, mi) => new Date(month.getFullYear(), mi, 1)).map((m0) => {
               const mdays = eachDayOfInterval({ start: startOfWeek(m0, { weekStartsOn: 1 }), end: endOfWeek(endOfMonth(m0), { weekStartsOn: 1 }) })
@@ -72,13 +76,14 @@ export function Calendar() {
                     {mdays.map((day) => {
                       const key = iso(day)
                       if (!isSameMonth(day, m0)) return <span key={key} />
-                      const stay = stayOn(bookings, key)
-                      const onTrip = trips.some((t) => t.start_date <= key && t.end_date >= key)
+                      const dayTrip = trips.filter((t) => t.start_date <= key && t.end_date >= key).at(-1)
+                      const col = tripColor(dayTrip, trips)
                       const list = byDate.get(key) ?? []
                       return (
                         <button key={key} title={list.map((i) => i.title).join('\n') || undefined}
                           onClick={() => { setPicked(key); setMonth(startOfMonth(day)); setView('month') }}
-                          className={`relative grid aspect-square place-items-center rounded-md text-[11px] font-semibold ${stay ? KIND_META[stay.kind].tint : onTrip ? 'bg-rose-tint/60' : 'hover:bg-grey-tint'} ${key === today ? 'ring-2 ring-rose' : ''}`}>
+                          style={col ? { background: col.tint, color: col.ink } : undefined}
+                          className={`relative grid aspect-square place-items-center rounded-md text-[11px] font-semibold ${col ? '' : 'hover:bg-grey-tint'} ${key === today ? 'ring-2 ring-ink' : ''}`}>
                           {format(day, 'd')}
                           {list.length > 0 && <span className="absolute bottom-0.5 h-1 w-1 rounded-full" style={{ background: list[0]!.bar }} />}
                         </button>
@@ -114,11 +119,15 @@ export function Calendar() {
               {days.map((day) => {
                 const key = iso(day)
                 const stay = stayOn(bookings, key)
+                const dayTrip = trips.filter((t) => t.start_date <= key && t.end_date >= key).at(-1)
+                const col = tripColor(dayTrip, trips)
                 const list = byDate.get(key) ?? []
                 const inMonth = isSameMonth(day, month)
                 return (
                   <button key={key} onClick={() => setPicked(key)}
-                    className={`flex min-h-[64px] flex-col items-stretch justify-start rounded-xl p-1 text-left transition sm:min-h-[96px] sm:p-1.5 ${stay ? KIND_META[stay.kind].tint : ''} ${picked === key ? 'ring-2 ring-ink' : 'hover:ring-1 hover:ring-line'} ${inMonth ? '' : 'opacity-40'}`}>
+                    style={col ? { background: col.tint, boxShadow: `inset 0 3px 0 ${col.solid}` } : undefined}
+                    title={[dayTrip?.name, stay ? `${KIND_META[stay.kind].label}: ${stay.title}` : ''].filter(Boolean).join(' · ') || undefined}
+                    className={`flex min-h-[64px] flex-col items-stretch justify-start rounded-xl p-1 text-left transition sm:min-h-[96px] sm:p-1.5 ${picked === key ? 'ring-2 ring-ink' : 'hover:ring-1 hover:ring-line'} ${inMonth ? '' : 'opacity-40'}`}>
                     <span className={`inline-grid h-6 w-6 place-items-center rounded-full text-xs font-bold ${key === today ? 'bg-rose text-white' : ''}`}>{format(day, 'd')}</span>
                     <div className="mt-0.5 space-y-0.5">
                       {list.slice(0, 3).map((i, n) => (

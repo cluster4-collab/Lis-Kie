@@ -9,6 +9,7 @@ import { dateRange, fmt, gbp, nights, todayISO } from '../lib/format'
 import { KIND_META, STAY_KINDS } from '../lib/types'
 import { Bar, Empty } from '../components/ui'
 import { TripForm } from '../components/forms/TripForm'
+import { tripColor } from '../lib/tripColors'
 import { TripCard, TripHero } from '../components/Photos'
 import { Search } from 'lucide-react'
 import { StayBudget } from '../components/StayBudget'
@@ -16,7 +17,6 @@ import { BookingDetail } from '../components/BookingDetail'
 import type { Booking } from '../lib/types'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-const TRIP_TINTS = ['bg-rose-tint text-rose-dark', 'bg-teal-tint text-teal', 'bg-blue-tint text-blue', 'bg-amber-tint text-amber']
 
 export function Overview() {
   const { trips, bookings, events, expenses, budgets, settings, me, currentTrip, priceFor } = useData()
@@ -164,14 +164,14 @@ export function Overview() {
             <div className="grid grid-cols-12 text-xs font-semibold text-muted">{MONTHS.map((m) => <div key={m}>{m}</div>)}</div>
             <div className="relative mt-2 h-auto space-y-1.5">
               {yearTrips.length === 0 && <p className="py-4 text-sm text-muted">Trips you plan appear here as bars across the year.</p>}
-              {yearTrips.map((t, i) => {
+              {yearTrips.map((t) => {
                 const s = parseISO(t.start_date < `${year}-01-01` ? `${year}-01-01` : t.start_date)
                 const e = parseISO(t.end_date > `${year}-12-31` ? `${year}-12-31` : t.end_date)
                 const left = ((getDayOfYear(s) - 1) / 365) * 100
                 const width = Math.max(4, ((getDayOfYear(e) - getDayOfYear(s) + 1) / 365) * 100)
                 return (
                   <Link key={t.id} to={`/trips?trip=${t.id}`} className="relative block h-8">
-                    <span className={`absolute top-0 flex h-8 items-center truncate rounded-lg px-2 text-xs font-semibold ${TRIP_TINTS[i % TRIP_TINTS.length]}`} style={{ left: `${left}%`, width: `${width}%`, minWidth: 90 }}>
+                    <span className="absolute top-0 flex h-8 items-center truncate rounded-lg px-2 text-xs font-semibold" style={{ left: `${left}%`, width: `${width}%`, minWidth: 90, background: tripColor(t, trips)!.tint, color: tripColor(t, trips)!.ink, borderLeft: `3px solid ${tripColor(t, trips)!.solid}` }}>
                       {t.name} · {format(s, 'd')}–{format(e, 'd MMM')}
                     </span>
                   </Link>
