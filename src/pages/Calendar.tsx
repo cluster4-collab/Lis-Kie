@@ -19,7 +19,7 @@ export function Calendar() {
     const first = trips.find((t) => t.end_date >= today)
     return first && first.start_date > today ? first.start_date : today
   })
-  const [view, setView] = useState<'month' | 'list'>('month')
+  const [view, setView] = useState<'year' | 'month' | 'list'>('month')
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<AgendaItem | null>(null)
 
@@ -38,14 +38,14 @@ export function Calendar() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-3xl font-extrabold">{format(month, 'MMMM yyyy')}</h1>
+        <h1 className="text-3xl font-extrabold">{view === 'year' ? format(month, 'yyyy') : format(month, 'MMMM yyyy')}</h1>
         <div className="flex gap-1">
-          <button className="btn-ghost px-3" onClick={() => setMonth(addMonths(month, -1))} aria-label="Previous month">‹</button>
+          <button className="btn-ghost px-3" onClick={() => setMonth(addMonths(month, view === 'year' ? -12 : -1))} aria-label="Previous">‹</button>
           <button className="btn-ghost px-3" onClick={() => setMonth(startOfMonth(new Date()))}>Today</button>
-          <button className="btn-ghost px-3" onClick={() => setMonth(addMonths(month, 1))} aria-label="Next month">›</button>
+          <button className="btn-ghost px-3" onClick={() => setMonth(addMonths(month, view === 'year' ? 12 : 1))} aria-label="Next">›</button>
         </div>
         <div className="ml-auto flex items-center gap-2">
-          <Seg value={view} onChange={setView} options={[{ value: 'month', label: 'Month' }, { value: 'list', label: 'List' }]} />
+          <Seg value={view} onChange={setView} options={[{ value: 'year', label: 'Year' }, { value: 'month', label: 'Month' }, { value: 'list', label: 'List' }]} />
           <button className="btn-primary" onClick={() => setAdding(true)}>+ Add</button>
         </div>
       </div>
@@ -54,7 +54,43 @@ export function Calendar() {
         <span className="chip bg-amber-tint text-amber">Payment due</span>
       </div>
 
-      {view === 'list' ? (
+      {view === 'year' ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-2">
+            {trips.filter((t) => t.start_date.slice(0, 4) <= format(month, 'yyyy') && t.end_date.slice(0, 4) >= format(month, 'yyyy')).map((t) => (
+              <span key={t.id} className="chip bg-rose-tint text-rose-dark">{t.name} · {fmt(t.start_date, 'd MMM')} to {fmt(t.end_date, 'd MMM')}</span>
+            ))}
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {Array.from({ length: 12 }, (_, mi) => new Date(month.getFullYear(), mi, 1)).map((m0) => {
+              const mdays = eachDayOfInterval({ start: startOfWeek(m0, { weekStartsOn: 1 }), end: endOfWeek(endOfMonth(m0), { weekStartsOn: 1 }) })
+              return (
+                <div key={m0.getMonth()} className="card p-3">
+                  <button className="mb-2 text-sm font-bold hover:text-rose" onClick={() => { setMonth(m0); setView('month') }}>{format(m0, 'MMMM')}</button>
+                  <div className="grid grid-cols-7 text-center text-[10px] font-bold text-muted">{['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, n) => <div key={n}>{d}</div>)}</div>
+                  <div className="mt-1 grid grid-cols-7 gap-0.5">
+                    {mdays.map((day) => {
+                      const key = iso(day)
+                      if (!isSameMonth(day, m0)) return <span key={key} />
+                      const stay = stayOn(bookings, key)
+                      const onTrip = trips.some((t) => t.start_date <= key && t.end_date >= key)
+                      const list = byDate.get(key) ?? []
+                      return (
+                        <button key={key} title={list.map((i) => i.title).join('\n') || undefined}
+                          onClick={() => { setPicked(key); setMonth(startOfMonth(day)); setView('month') }}
+                          className={`relative grid aspect-square place-items-center rounded-md text-[11px] font-semibold ${stay ? KIND_META[stay.kind].tint : onTrip ? 'bg-rose-tint/60' : 'hover:bg-grey-tint'} ${key === today ? 'ring-2 ring-rose' : ''}`}>
+                          {format(day, 'd')}
+                          {list.length > 0 && <span className="absolute bottom-0.5 h-1 w-1 rounded-full" style={{ background: list[0]!.bar }} />}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      ) : view === 'list' ? (
         <div className="card">
           {items.filter((i) => i.date >= today).length === 0 && <p className="text-sm text-muted">Nothing coming up yet.</p>}
           <ul className="divide-y divide-line">

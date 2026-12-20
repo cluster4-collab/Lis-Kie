@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import type { Trip } from '../lib/types'
-import { usePlacePhotos } from '../lib/photos'
+import { usePlacePhotos, type PlacePhoto } from '../lib/photos'
 
 /** Slow cross-fading slideshow of a trip's place, used as a header image. */
 export function TripHero({ trip, className = '', children }: { trip: Trip; className?: string; children?: React.ReactNode }) {
-  const wiki = usePlacePhotos(trip.place)
-  const photos = trip.cover_image ? [trip.cover_image, ...wiki] : wiki
+  const found = usePlacePhotos(trip.place)
+  const all: PlacePhoto[] = trip.cover_image ? [{ url: trip.cover_image, thumb: trip.cover_image, credit: '', creditUrl: '' }, ...found] : found
+  const photos = all.map((p) => p.url)
   const [i, setI] = useState(0)
   useEffect(() => {
     if (photos.length < 2) return
@@ -20,13 +21,16 @@ export function TripHero({ trip, className = '', children }: { trip: Trip; class
       ))}
       <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
       <div className="relative h-full">{children}</div>
+      {all[i]?.credit && (
+        <a href={all[i]!.creditUrl} target="_blank" rel="noreferrer" className="absolute bottom-1.5 right-3 text-[10px] text-white/70 hover:text-white">Photo: {all[i]!.credit}</a>
+      )}
     </div>
   )
 }
 
 export function TripThumb({ trip, className = '' }: { trip: Trip; className?: string }) {
-  const wiki = usePlacePhotos(trip.place)
-  const src = trip.cover_image ?? wiki[0]
+  const found = usePlacePhotos(trip.place)
+  const src = trip.cover_image ?? found[0]?.thumb
   if (!src) return <span className={`block bg-rose-tint ${className}`} />
   return <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" className={`object-cover ${className}`} />
 }

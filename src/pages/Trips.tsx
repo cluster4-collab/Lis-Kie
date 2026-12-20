@@ -31,7 +31,8 @@ export function Trips() {
   const [newBooking, setNewBooking] = useState<BookingKind | null>(null)
   const [openBooking, setOpenBooking] = useState<Booking | null>(null)
   const [lightbox, setLightbox] = useState<number | null>(null)
-  const broll = usePlacePhotos(trip?.place)
+  const brollPhotos = usePlacePhotos(trip?.place)
+  const broll = brollPhotos.map((p) => p.url)
 
   return (
     <div className="space-y-6">
@@ -87,7 +88,7 @@ export function Trips() {
                     <div><dt className="text-muted">Estimated</dt><dd className="text-lg font-bold">{gbp(tot.estimate - tot.dayBudget + planTotal)}</dd></div>
                     <div><dt className="text-muted">Spent so far</dt><dd className="text-lg font-bold">{gbp(tot.spent)}</dd></div>
                   </dl>
-                  {broll.length > 1 && <div className="mt-4"><PhotoStrip photos={broll} onOpen={setLightbox} /><p className="mt-1 text-[11px] text-muted">Photos: Wikipedia / Wikimedia Commons</p></div>}
+                  {broll.length > 1 && <div className="mt-4"><PhotoStrip photos={broll} onOpen={setLightbox} /><p className="mt-1 text-[11px] text-muted">Photos: {Array.from(new Set(brollPhotos.map((p) => p.credit.replace(' on Unsplash', '')))).slice(0, 4).join(', ')}{brollPhotos[0]?.credit.includes('Unsplash') ? ' on Unsplash' : ''}</p></div>}
                   </div>
                 </div>
 
