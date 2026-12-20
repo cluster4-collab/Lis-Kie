@@ -9,13 +9,14 @@ import { guessPriceKey } from './prices'
 //   It is expected to join Schengen in 2027 (target 1 July 2027, not yet confirmed).
 // - Any part of a day in the country counts as a full day, arrival and departure days included.
 
-export type Zone = 'uk' | 'schengen' | 'cyprus' | 'ireland' | 'other'
+export type Zone = 'uk' | 'schengen' | 'cyprus' | 'ireland' | 'south-africa' | 'other'
 
 export const ZONE_LABEL: Record<Zone, string> = {
   uk: 'United Kingdom',
   schengen: 'Schengen area',
   cyprus: 'Cyprus',
   ireland: 'Ireland',
+  'south-africa': 'South Africa',
   other: 'Elsewhere',
 }
 
@@ -24,6 +25,7 @@ export const ZONE_OPTIONS: { value: Zone; label: string }[] = [
   { value: 'schengen', label: 'Schengen country' },
   { value: 'cyprus', label: 'Cyprus' },
   { value: 'ireland', label: 'Ireland' },
+  { value: 'south-africa', label: 'South Africa' },
   { value: 'other', label: 'Somewhere else' },
 ]
 
@@ -42,7 +44,7 @@ const SCHENGEN_WORDS = [
 ]
 
 export function isZone(v: string | null | undefined): v is Zone {
-  return v === 'uk' || v === 'schengen' || v === 'cyprus' || v === 'ireland' || v === 'other'
+  return v === 'uk' || v === 'schengen' || v === 'cyprus' || v === 'ireland' || v === 'south-africa' || v === 'other'
 }
 
 /** The zone a trip counts in: the trip's own choice if set, otherwise worked out from its place. */
@@ -52,6 +54,7 @@ export function autoZone(trip: Pick<Trip, 'place' | 'name' | 'price_key'>): Zone
   if (key?.startsWith('uk')) return 'uk'
   if (key === 'cyprus' || /cyprus|paphos|limassol|larnaca|nicosia|ayia napa|protaras/.test(text)) return 'cyprus'
   if (key === 'ireland') return 'ireland'
+  if (key === 'south-africa' || /south africa|cape town|franschhoek|stellenbosch|mossel bay|johannesburg|durban|knysna|plettenberg|hermanus/.test(text)) return 'south-africa'
   if (key && SCHENGEN_KEYS.has(key)) return 'schengen'
   if (SCHENGEN_WORDS.some((w) => text.includes(w))) return 'schengen'
   if (!key && /england|scotland|wales|uk\b|united kingdom|london|cotswold/.test(text)) return 'uk'
@@ -67,12 +70,29 @@ export function homeZone(settings: Settings): Zone {
   if (!key || key.startsWith('uk')) return 'uk'
   if (key === 'cyprus') return 'cyprus'
   if (key === 'ireland') return 'ireland'
+  if (key === 'south-africa') return 'south-africa'
   return SCHENGEN_KEYS.has(key) ? 'schengen' : 'other'
+}
+
+/** A single country for the trip, for "days in any one country" counts. */
+export function tripCountry(trip: Trip): string {
+  const z = tripZone(trip)
+  if (z === 'uk' || z === 'cyprus' || z === 'ireland' || z === 'south-africa') return z
+  const key = trip.price_key || guessPriceKey(`${trip.place} ${trip.name}`)
+  if (key?.startsWith('usa')) return 'usa'
+  return key ?? `place:${trip.place.trim().toLowerCase()}`
+}
+
+export function homeCountry(settings: Settings): string {
+  const key = settings.home_price_key
+  if (!key || key.startsWith('uk')) return 'uk'
+  return key.startsWith('usa') ? 'usa' : key
 }
 
 export interface DayRecord {
   date: string
   zones: Set<Zone>
+  countries: Set<string>
   trips: Trip[]
   home: boolean
 }
@@ -94,13 +114,14 @@ export function dayMap(trips: Trip[], settings: Settings, from: string, to: stri
     const date = iso(addDays(start, i))
     const on = trips.filter((t) => t.start_date <= date && t.end_date >= date)
     const zones = new Set<Zone>()
+    const countries = new Set<string>(on.length ? on.map(tripCountry) : [homeCountry(settings)])
     for (const t of on) {
       let z = tripZone(t)
       if (z === 'cyprus' && opts.cyprusSchengenFrom && date >= opts.cyprusSchengenFrom) z = 'schengen'
       zones.add(z)
     }
     if (!on.length) zones.add(home)
-    out.push({ date, zones, trips: on, home: !on.length })
+    out.push({ date, zones, countries, trips: on, home: !on.length })
   }
   return out
 }
@@ -162,6 +183,30 @@ export function stayChecks(trips: Trip[], days: DayRecord[], zone: Zone): StayCh
 /** Days in the zone within a date range (inclusive). */
 export function countIn(days: DayRecord[], zone: Zone, from: string, to: string): number {
   return days.filter((d) => d.date >= from && d.date <= to && d.zones.has(zone)).length
+}
+
+export function countryDays(days: DayRecord[], country: string, from: string, to: string): number {
+  return days.filter((d) => d.date >= from && d.date <= to && d.countries.has(country)).length
+}
+
+/** The country, other than `except`, with the most days in the range. */
+export function busiestOther(days: DayRecord[], except: string, from: string, to: string): { country: string; days: number } | null {
+  const tally = new Map<string, number>()
+  for (const d of days) if (d.date >= from && d.date <= to) for (const c of d.countries) if (c !== except) tally.set(c, (tally.get(c) ?? 0) + 1)
+  let best: { country: string; days: number } | null = null
+  for (const [country, n] of tally) if (!best || n > best.days) best = { country, days: n }
+  return best
+}
+
+/** UK tax year starting 6 April of `year`. */
+export function ukTaxYear(year: number): [string, string, string] {
+  return [`${year}-04-06`, `${year + 1}-04-05`, `${year}/${String(year + 1).slice(2)}`]
+}
+
+/** South African tax year ending in February of `endYear` (1 March to end of February). */
+export function zaTaxYear(endYear: number): [string, string, string] {
+  const leap = (endYear % 4 === 0 && endYear % 100 !== 0) || endYear % 400 === 0
+  return [`${endYear - 1}-03-01`, `${endYear}-02-${leap ? 29 : 28}`, `${endYear - 1}/${String(endYear).slice(2)}`]
 }
 
 /** UK tax year containing the date: 6 April to 5 April. Returns [start, end, label]. */

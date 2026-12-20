@@ -36,7 +36,7 @@ export function useData() {
 
 const DEFAULT_SETTINGS: Settings = {
   id: 1, home_place: 'Home', home_price_key: 'uk-cotswolds', everyday_budget: null, annual_travel_budget: null,
-  dinners_per_week: 3, lunches_per_week: 2, coffees_per_day: 1, drinks_per_week: 2, dining_style: 1, km_per_day: 60, autopilot: true, annual_stay_budget: null, annual_flight_budget: null, annual_meals_budget: null, annual_misc_budget: null,
+  dinners_per_week: 3, lunches_per_week: 2, coffees_per_day: 1, drinks_per_week: 2, dining_style: 1, km_per_day: 60, autopilot: true, annual_stay_budget: null, annual_flight_budget: null, annual_meals_budget: null, annual_misc_budget: null, residency: {},
 }
 
 const num = <T,>(rows: T[] | null, keys: (keyof T)[]) =>

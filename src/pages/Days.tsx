@@ -4,10 +4,11 @@ import { AlertTriangle, CheckCircle2, ExternalLink, Info, XCircle } from 'lucide
 import { useData } from '../lib/data'
 import { fmt, todayISO } from '../lib/format'
 import {
-  CLOSE_AT, LIMIT, WINDOW, ZONE_LABEL, countIn, dayMap, earliestFit, homeZone, rolling, statusOf, stayChecks, taxYearOf,
+  CLOSE_AT, LIMIT, WINDOW, ZONE_LABEL, dayMap, earliestFit, homeZone, rolling, statusOf, stayChecks,
   type DayRecord, type RollingPoint, type StayCheck, type Status, type Zone,
 } from '../lib/residency'
 import { Empty } from '../components/ui'
+import { TaxResidency } from '../components/TaxResidency'
 
 const SERIES: { zone: Zone; color: string }[] = [
   { zone: 'schengen', color: '#257de0' },
@@ -49,14 +50,11 @@ export function Days() {
   const toggleJoins = () => { const v = !joins; setJoins(v); localStorage.setItem(SCENARIO_KEY, v ? '1' : '0') }
 
   const yFrom = `${year}-01-01`, yTo = `${year}-12-31`
-  const [tyFrom, tyTo, tyLabel] = taxYearOf(today.slice(0, 4) === String(year) ? today : `${year}-04-06`)
-  const from = format(subDays(parseISO(yFrom), WINDOW - 1), 'yyyy-MM-dd')
-  const to = tyTo > yTo ? tyTo : yTo
+  const from = `${year - 5}-03-01`
+  const to = `${year + 1}-04-05`
   const days = useMemo(() => dayMap(trips, settings, from, to, { cyprusSchengenFrom: joins ? CYPRUS_JOIN : null }), [trips, settings, from, to, joins])
   const inYear = days.filter((d) => d.date >= yFrom && d.date <= yTo)
 
-  const ukYear = countIn(days, 'uk', yFrom, yTo)
-  const ukTax = countIn(days, 'uk', tyFrom, tyTo)
   const yearTrips = trips.filter((t) => t.end_date >= yFrom && t.start_date <= yTo)
 
   const zones = SERIES.map(({ zone, color }) => {
@@ -72,7 +70,7 @@ export function Days() {
     const mm = `${year}-${String(m + 1).padStart(2, '0')}`
     const ds = inYear.filter((d) => d.date.startsWith(mm))
     const c = (z: Zone) => ds.filter((d) => d.zones.has(z)).length
-    return { mm, uk: c('uk'), schengen: c('schengen'), cyprus: c('cyprus'), other: c('other') + c('ireland') }
+    return { mm, uk: c('uk'), schengen: c('schengen'), cyprus: c('cyprus'), za: c('south-africa'), other: c('other') + c('ireland') }
   })
 
   return (
@@ -81,7 +79,7 @@ export function Days() {
         <div>
           <p className="eyebrow">Stay summary</p>
           <h1 className="display text-3xl font-semibold md:text-4xl">Days in country</h1>
-          <p className="mt-1 text-sm text-muted">Worked out from your trip dates. Days with no trip count as home ({ZONE_LABEL[homeZone(settings)]}).</p>
+          <p className="mt-1 text-sm text-muted">Worked out from your trip dates. Days with no trip, including before your first trip, count as home ({ZONE_LABEL[homeZone(settings)]}).</p>
         </div>
         <div className="ml-auto flex items-center gap-1">
           <button className="btn-ghost px-3" disabled={year <= years[0]!} onClick={() => setYear(year - 1)} aria-label="Previous year">‹</button>
@@ -90,14 +88,14 @@ export function Days() {
         </div>
       </div>
 
-      {!trips.length ? <Empty title="No trips yet">Add your trips and this page counts your days in the UK, the Schengen area and Cyprus.</Empty> : (<>
-        <div className="grid gap-4 md:grid-cols-3">
-          <div className="card">
-            <p className="text-sm font-semibold text-muted">United Kingdom</p>
-            <p className="mt-1 text-4xl font-extrabold">{ukYear}<span className="text-base font-semibold text-muted"> days in {year}</span></p>
-            <p className="mt-2 text-sm"><b>{ukTax}</b> days in the {tyLabel} tax year <span className="text-muted">(6 Apr to 5 Apr)</span></p>
-            <p className="mt-3 text-xs text-muted">{ukTax >= 183 ? 'That is 183 days or more, which on its own usually makes you UK tax resident.' : 'Under 183. Whether you stay UK tax resident also depends on your ties, so check with your accountant.'}</p>
-          </div>
+      {!trips.length ? <Empty title="No trips yet">Add your trips and this page counts your days in the UK, Cyprus, South Africa and the Schengen area.</Empty> : (<>
+        <TaxResidency days={days} year={year} />
+
+        <div>
+          <h2 className="text-xl font-bold">Travel limits: {LIMIT} days in any {WINDOW}</h2>
+          <p className="text-sm text-muted">How long a UK passport lets you stay. Schengen and Cyprus are counted separately.</p>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
           {zones.map((z) => <ZoneCard key={z.zone} z={z} year={year} joins={joins} />)}
         </div>
 
@@ -142,22 +140,22 @@ export function Days() {
 
         <div className="card overflow-x-auto">
           <h2 className="text-lg font-bold">Month by month</h2>
-          <table className="mt-3 w-full min-w-[420px] text-sm">
-            <thead><tr className="text-left text-muted"><th className="py-2 font-semibold">Month</th><th className="text-right font-semibold">UK</th><th className="text-right font-semibold">Schengen</th><th className="text-right font-semibold">Cyprus</th><th className="text-right font-semibold">Elsewhere</th></tr></thead>
+          <table className="mt-3 w-full min-w-[480px] text-sm">
+            <thead><tr className="text-left text-muted"><th className="py-2 font-semibold">Month</th><th className="text-right font-semibold">UK</th><th className="text-right font-semibold">Schengen</th><th className="text-right font-semibold">Cyprus</th><th className="text-right font-semibold">South Africa</th><th className="text-right font-semibold">Elsewhere</th></tr></thead>
             <tbody>
               {months.map((m) => (
                 <tr key={m.mm} className="border-t border-line">
                   <td className="py-2 font-semibold">{fmt(m.mm + '-01', 'MMMM')}</td>
-                  {[m.uk, m.schengen, m.cyprus, m.other].map((v, i) => <td key={i} className={`text-right tabular-nums ${v ? '' : 'text-muted'}`}>{v || '–'}</td>)}
+                  {[m.uk, m.schengen, m.cyprus, m.za, m.other].map((v, i) => <td key={i} className={`text-right tabular-nums ${v ? '' : 'text-muted'}`}>{v || '–'}</td>)}
                 </tr>
               ))}
               <tr className="border-t-2 border-ink font-bold">
                 <td className="py-2">Total</td>
-                {(['uk', 'schengen', 'cyprus', 'other'] as const).map((k) => <td key={k} className="text-right tabular-nums">{months.reduce((s, m) => s + m[k], 0)}</td>)}
+                {(['uk', 'schengen', 'cyprus', 'za', 'other'] as const).map((k) => <td key={k} className="text-right tabular-nums">{months.reduce((s, m) => s + m[k], 0)}</td>)}
               </tr>
             </tbody>
           </table>
-          <p className="mt-2 text-xs text-muted">A travel day counts in both places, so totals can add up to more than the days in the year.</p>
+          <p className="mt-2 text-xs text-muted">Calendar months; the tax years above use each country's own dates. A travel day counts in both places, so totals can add up to more than the days in the year.</p>
         </div>
 
         <div className="card space-y-3">

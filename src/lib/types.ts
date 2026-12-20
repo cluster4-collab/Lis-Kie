@@ -82,6 +82,16 @@ export interface Settings {
   annual_flight_budget: number | null
   annual_meals_budget: number | null
   annual_misc_budget: number | null
+  residency: Residency
+}
+
+/** Shared answers for the tax residency guides on the Days tab. */
+export interface Residency {
+  /** South Africa days entered by hand, keyed by the year a SA tax year ends in (Mar to Feb). */
+  za_years?: Record<string, number>
+  uk_prior_resident?: boolean
+  uk_ties?: { family?: boolean; accommodation?: boolean; work?: boolean }
+  cy_ties?: { work?: boolean; home?: boolean }
 }
 
 export interface PriceSet {
