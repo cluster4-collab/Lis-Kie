@@ -131,7 +131,7 @@ export function computeBudget(p: PriceSet, h: Habits, days: number): BudgetLine[
   const f = (n: number) => '£' + n.toFixed(2)
   return [
     { category: 'Eating out', amount: dinner + lunch, how: `${h.dinners} dinners and ${h.lunches} lunches a week · about £${Math.round(p.dinner * m)} a dinner each` },
-    { category: 'Coffee & drinks', amount: coffee + drink, how: `${h.coffees} coffees a day at ${f(p.coffee)}, ${h.drinks} drinks a week each at ${f(p.drink)}` },
+    { category: 'Coffee & drinks', amount: coffee + drink, how: `${h.coffees} coffee${h.coffees === 1 ? '' : 's'} a day at ${f(p.coffee)}, ${h.drinks} drink${h.drinks === 1 ? '' : 's'} a week each at ${f(p.drink)}` },
     { category: 'Groceries', amount: groc, how: `£${Math.round(p.groceries_week)} a person a week, less meals out` },
     { category: 'Car & petrol', amount: car + fuel, how: h.driving ? `${h.rentalCar ? `Rental about £${Math.round(p.car_day)} a day · ` : ''}about ${km} km at ${f(p.fuel_litre)} a litre` : 'Not driving' },
   ]

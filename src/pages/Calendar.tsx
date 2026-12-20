@@ -15,7 +15,10 @@ export function Calendar() {
     const first = trips.find((t) => t.end_date >= today)
     return startOfMonth(first && first.start_date > today ? new Date(first.start_date) : new Date())
   })
-  const [picked, setPicked] = useState(today)
+  const [picked, setPicked] = useState(() => {
+    const first = trips.find((t) => t.end_date >= today)
+    return first && first.start_date > today ? first.start_date : today
+  })
   const [view, setView] = useState<'month' | 'list'>('month')
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<AgendaItem | null>(null)
@@ -79,7 +82,7 @@ export function Calendar() {
                 const inMonth = isSameMonth(day, month)
                 return (
                   <button key={key} onClick={() => setPicked(key)}
-                    className={`min-h-[64px] rounded-xl p-1 text-left align-top transition sm:min-h-[96px] sm:p-1.5 ${stay ? KIND_META[stay.kind].tint : ''} ${picked === key ? 'ring-2 ring-ink' : 'hover:ring-1 hover:ring-line'} ${inMonth ? '' : 'opacity-40'}`}>
+                    className={`flex min-h-[64px] flex-col items-stretch justify-start rounded-xl p-1 text-left transition sm:min-h-[96px] sm:p-1.5 ${stay ? KIND_META[stay.kind].tint : ''} ${picked === key ? 'ring-2 ring-ink' : 'hover:ring-1 hover:ring-line'} ${inMonth ? '' : 'opacity-40'}`}>
                     <span className={`inline-grid h-6 w-6 place-items-center rounded-full text-xs font-bold ${key === today ? 'bg-rose text-white' : ''}`}>{format(day, 'd')}</span>
                     <div className="mt-0.5 space-y-0.5">
                       {list.slice(0, 3).map((i, n) => (

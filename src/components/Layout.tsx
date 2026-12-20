@@ -4,10 +4,10 @@ import { useData } from '../lib/data'
 import { ExpenseForm } from './forms/ExpenseForm'
 
 const NAV = [
-  { to: '/', label: 'Overview', icon: '⌂' },
+  { to: '/', label: 'Overview', icon: '●' },
   { to: '/calendar', label: 'Calendar', icon: '▦' },
   { to: '/trips', label: 'Trips & stays', short: 'Trips', icon: '✈' },
-  { to: '/budget', label: 'Budget', icon: '◔' },
+  { to: '/budget', label: 'Budget', icon: '◎' },
   { to: '/money', label: 'Money', icon: '£' },
 ]
 
@@ -40,7 +40,7 @@ export function Layout() {
         </div>
       </header>
       {error && <p className="mx-auto mt-4 max-w-6xl rounded-xl bg-rose-tint px-4 py-2 text-sm text-rose-dark">Could not load everything: {error}</p>}
-      <main className="mx-auto max-w-6xl px-4 py-6 md:px-8 md:py-8">
+      <main className="mx-auto max-w-6xl overflow-x-clip px-4 py-6 md:px-8 md:py-8">
         <Outlet />
       </main>
       <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
