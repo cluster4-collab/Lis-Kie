@@ -73,7 +73,7 @@ export function Overview() {
               <p className="mt-1 text-3xl font-extrabold">{gbp(live.left)} <span className="text-base font-semibold text-muted">left today of {gbp(live.allowance)}</span></p>
               <p className="mt-1 text-sm text-muted">Trip so far {gbp(live.spent)} of {gbp(live.total)} · {live.daysLeft} days to go</p>
             </div>
-            <Link to="/budget" className="btn-ghost">Trip budget</Link>
+            <Link to="/budget?view=planner" className="btn-ghost">Trip budget</Link>
           </div>
           {settings.autopilot && live.nudges.map((n) => <p key={n} className="mt-3 rounded-xl bg-white px-3 py-2 text-sm">{n}</p>)}
         </section>
@@ -130,7 +130,7 @@ export function Overview() {
             <div className="mt-4 rounded-xl bg-amber-tint p-3 text-sm">
               <p className="font-semibold text-amber">{unsaved} trip{unsaved > 1 ? 's' : ''} using worked-out day costs</p>
               <p className="text-muted">Food, coffee and getting around are estimated from local prices.</p>
-              <Link to="/budget" className="mt-1 inline-block font-semibold text-amber underline">Check and save</Link>
+              <Link to="/budget?view=planner" className="mt-1 inline-block font-semibold text-amber underline">Check and save</Link>
             </div>
           )}
         </section>

@@ -6,6 +6,7 @@ import { computeBudget, STYLE_LABELS, tripDays, type Habits } from '../lib/price
 import { gbp, gbp2, dateRange, todayISO } from '../lib/format'
 import type { PriceSet } from '../lib/types'
 import { ErrorText, Field, Modal, Seg } from '../components/ui'
+import { SpendDashboard } from '../components/SpendDashboard'
 
 function Stepper({ label, hint, value, unit, cost, onChange, min, max, step = 1 }: {
   label: string; hint: string; value: number; unit: string; cost?: string; onChange: (v: number) => void; min: number; max: number; step?: number
@@ -54,8 +55,27 @@ function PriceEditor({ price, onClose }: { price: PriceSet; onClose: () => void 
 }
 
 export function Budget() {
-  const { trips, bookings, settings, priceFor, budgets, reload, currentTrip } = useData()
   const [params, setParams] = useSearchParams()
+  const tab = params.get('view') === 'planner' || params.get('trip') ? 'planner' : 'dashboard'
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end gap-3">
+        <div>
+          <p className="eyebrow">Budget</p>
+          <h1 className="display text-3xl font-semibold md:text-4xl">{tab === 'dashboard' ? 'Spending dashboard' : 'Tell us how you live, we price it where you are'}</h1>
+        </div>
+        <div className="ml-auto">
+          <Seg value={tab} onChange={(v) => setParams(v === 'planner' ? { view: 'planner' } : {})}
+            options={[{ value: 'dashboard', label: 'Dashboard' }, { value: 'planner', label: 'Planner' }]} />
+        </div>
+      </div>
+      {tab === 'dashboard' ? <SpendDashboard /> : <Planner params={params} setParams={setParams} />}
+    </div>
+  )
+}
+
+function Planner({ params, setParams }: { params: URLSearchParams; setParams: (p: Record<string, string>) => void }) {
+  const { trips, bookings, settings, priceFor, budgets, reload, currentTrip } = useData()
   const today = todayISO()
   const place = params.get('trip') ?? currentTrip?.id ?? trips.find((t) => t.end_date >= today)?.id ?? 'home'
   const trip = trips.find((t) => t.id === place) ?? null
@@ -115,15 +135,10 @@ export function Budget() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="eyebrow">Budget planner</p>
-        <h1 className="display text-3xl font-semibold md:text-4xl">Tell us how you live, we price it where you are</h1>
-      </div>
-
       <div className="flex flex-wrap gap-2">
-        <button className="pill" aria-pressed={place === 'home'} onClick={() => setParams({ trip: 'home' })}>At home</button>
+        <button className="pill" aria-pressed={place === 'home'} onClick={() => setParams({ view: 'planner', trip: 'home' })}>At home</button>
         {trips.filter((t) => t.end_date >= today || t.id === place).map((t) => (
-          <button key={t.id} className="pill" aria-pressed={place === t.id} onClick={() => setParams({ trip: t.id })}>{t.name}</button>
+          <button key={t.id} className="pill" aria-pressed={place === t.id} onClick={() => setParams({ view: 'planner', trip: t.id })}>{t.name}</button>
         ))}
       </div>
 
