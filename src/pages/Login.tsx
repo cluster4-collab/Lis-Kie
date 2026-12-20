@@ -13,12 +13,17 @@ export function Login() {
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     setBusy(true); setError(null); setInfo(null)
-    const r = mode === 'in'
-      ? await supabase.auth.signInWithPassword({ email, password })
-      : await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } })
+    if (mode === 'up') {
+      const c = await supabase.functions.invoke('create-account', { body: { email, password } })
+      if (c.error) {
+        const msg = await (c.error as { context?: Response }).context?.json?.().catch(() => null)
+        setBusy(false)
+        return setError(msg?.error ?? c.error.message)
+      }
+    }
+    const r = await supabase.auth.signInWithPassword({ email, password })
     setBusy(false)
     if (r.error) return setError(r.error.message)
-    if (mode === 'up' && !r.data.session) setInfo('Check your email to confirm your account, then sign in.')
   }
 
   return (
