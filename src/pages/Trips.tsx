@@ -9,6 +9,7 @@ import { TripForm } from '../components/forms/TripForm'
 import { BookingForm } from '../components/forms/BookingForm'
 import { Empty } from '../components/ui'
 import { BookingDetail } from '../components/BookingDetail'
+import { FlightSuggestions } from '../components/FlightSuggestions'
 import { StayBudget } from '../components/StayBudget'
 import { Lightbox, PhotoStrip, TripCard, TripHero } from '../components/Photos'
 import { usePlacePhotos } from '../lib/photos'
@@ -109,6 +110,8 @@ export function Trips() {
                     </ul>
                   )}
                 </div>
+
+                <FlightSuggestions key={trip.id} trip={trip} />
 
                 <div className="card">
                   <div className="flex items-center justify-between">

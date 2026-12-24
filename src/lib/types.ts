@@ -36,6 +36,8 @@ export interface Booking {
   access_info: string | null
   notes: string | null
   images: string[]
+  /** The planned flight picked from the suggestions. Choosing another one swaps it. */
+  suggested?: boolean
 }
 
 export type Split = 'even' | 'payer_only' | 'other_only'
@@ -83,6 +85,17 @@ export interface Settings {
   annual_meals_budget: number | null
   annual_misc_budget: number | null
   residency: Residency
+  flight_prefs?: FlightPrefs
+}
+
+/** How flight suggestions are chosen. Missing answers use the defaults in lib/flights. */
+export interface FlightPrefs {
+  /** Flights at least this many hours long also show premium economy. */
+  long_hours?: number
+  /** Connections shorter than this many minutes count as too tight. */
+  min_layover?: number
+  /** Refresh suggestions once a week. */
+  weekly?: boolean
 }
 
 /** Shared answers for the tax residency guides on the Days tab. */
