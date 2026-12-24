@@ -9,7 +9,7 @@ import { guessPriceKey } from './prices'
 //   It is expected to join Schengen in 2027 (target 1 July 2027, not yet confirmed).
 // - Any part of a day in the country counts as a full day, arrival and departure days included.
 
-export type Zone = 'uk' | 'schengen' | 'cyprus' | 'ireland' | 'south-africa' | 'other' | 'unplanned'
+export type Zone = 'uk' | 'schengen' | 'cyprus' | 'ireland' | 'south-africa' | 'usa' | 'other' | 'unplanned'
 
 export const ZONE_LABEL: Record<Zone, string> = {
   uk: 'United Kingdom',
@@ -17,6 +17,7 @@ export const ZONE_LABEL: Record<Zone, string> = {
   cyprus: 'Cyprus',
   ireland: 'Ireland',
   'south-africa': 'South Africa',
+  usa: 'United States',
   other: 'Elsewhere',
   unplanned: 'Not planned yet',
 }
@@ -27,6 +28,7 @@ export const ZONE_OPTIONS: { value: Zone; label: string }[] = [
   { value: 'cyprus', label: 'Cyprus' },
   { value: 'ireland', label: 'Ireland' },
   { value: 'south-africa', label: 'South Africa' },
+  { value: 'usa', label: 'United States' },
   { value: 'other', label: 'Somewhere else' },
 ]
 
@@ -45,7 +47,7 @@ const SCHENGEN_WORDS = [
 ]
 
 export function isZone(v: string | null | undefined): v is Zone {
-  return v === 'uk' || v === 'schengen' || v === 'cyprus' || v === 'ireland' || v === 'south-africa' || v === 'other'
+  return v === 'uk' || v === 'schengen' || v === 'cyprus' || v === 'ireland' || v === 'south-africa' || v === 'usa' || v === 'other'
 }
 
 /** The zone a trip counts in: the trip's own choice if set, otherwise worked out from its place. */
@@ -56,6 +58,7 @@ export function autoZone(trip: Pick<Trip, 'place' | 'name' | 'price_key'>): Zone
   if (key === 'cyprus' || /cyprus|paphos|limassol|larnaca|nicosia|ayia napa|protaras/.test(text)) return 'cyprus'
   if (key === 'ireland') return 'ireland'
   if (key === 'south-africa' || /south africa|cape town|franschhoek|stellenbosch|mossel bay|johannesburg|durban|knysna|plettenberg|hermanus/.test(text)) return 'south-africa'
+  if (key?.startsWith('usa') || /hawaii|maui|oahu|honolulu|kauai|united states|\busa\b|new york|california|florida|los angeles|san francisco|las vegas|miami|alaska|colorado|texas|boston|chicago|seattle/.test(text)) return 'usa'
   if (key && SCHENGEN_KEYS.has(key)) return 'schengen'
   if (SCHENGEN_WORDS.some((w) => text.includes(w))) return 'schengen'
   if (!key && /england|scotland|wales|uk\b|united kingdom|london|cotswold/.test(text)) return 'uk'
@@ -70,7 +73,7 @@ export function tripZone(trip: Trip): Zone {
 /** A single country for the trip, for "days in any one country" counts. */
 export function tripCountry(trip: Trip): string {
   const z = tripZone(trip)
-  if (z === 'uk' || z === 'cyprus' || z === 'ireland' || z === 'south-africa') return z
+  if (z === 'uk' || z === 'cyprus' || z === 'ireland' || z === 'south-africa' || z === 'usa') return z
   const key = trip.price_key || guessPriceKey(`${trip.place} ${trip.name}`)
   if (key?.startsWith('usa')) return 'usa'
   return key ?? `place:${trip.place.trim().toLowerCase()}`
@@ -226,4 +229,76 @@ export function earliestFit(days: DayRecord[], zone: Zone, from: string, length:
     if (ok) return days[s]!.date
   }
   return null
+}
+
+// ---- United States: ESTA / Visa Waiver Program ----
+// Up to 90 days per visit. A short trip to Canada, Mexico or a nearby island does not reset the clock:
+// you're readmitted for the rest of the original 90 days, and the whole time, side trip included, counts.
+
+const ADJACENT = /canada|mexico|bahamas|bermuda|caribbean|jamaica|barbados|cuba|dominican|puerto plata|cancun|tulum|cabo|turks|caicos|cayman|aruba|antigua|st lucia|saint lucia|grenada|trinidad|tobago|martinique|guadeloupe|st kitts|anguilla|virgin islands|bvi|st barts|st martin|sint maarten|curacao|bonaire/
+
+export function isAdjacentToUS(trip: Trip): boolean {
+  const key = trip.price_key ?? ''
+  return key === 'canada' || key === 'mexico' || ADJACENT.test(`${trip.place} ${trip.name}`.toLowerCase())
+}
+
+export interface UsVisit {
+  entry: string
+  /** Last day in the US on this visit. */
+  exit: string
+  /** Days from first entry to last US day, side trips to Canada, Mexico or nearby islands included. */
+  span: number
+  usDays: number
+  sideTrips: Trip[]
+  trips: Trip[]
+  status: Status
+  /** The 90th day after entry: the latest date to leave. */
+  leaveBy: string
+}
+
+export function usVisits(days: DayRecord[]): UsVisit[] {
+  const out: UsVisit[] = []
+  let cur: { start: number; last: number; us: number; side: Set<Trip>; trips: Set<Trip> } | null = null
+  let gapAdjacent = true
+  for (let i = 0; i < days.length; i++) {
+    const d = days[i]!
+    const inUs = d.zones.has('usa')
+    if (inUs) {
+      if (!cur || !gapAdjacent) {
+        if (cur) out.push(finish(cur))
+        cur = { start: i, last: i, us: 0, side: new Set(), trips: new Set() }
+      }
+      cur.last = i; cur.us++
+      for (const t of d.trips) if (tripZone(t) === 'usa') cur.trips.add(t)
+      gapAdjacent = true
+    } else if (cur) {
+      const adj = d.trips.length > 0 && d.trips.every(isAdjacentToUS)
+      if (adj) d.trips.forEach((t) => cur!.side.add(t))
+      else gapAdjacent = false
+    }
+  }
+  if (cur) out.push(finish(cur))
+  return out
+
+  function finish(c: { start: number; last: number; us: number; side: Set<Trip>; trips: Set<Trip> }): UsVisit {
+    const span = c.last - c.start + 1
+    const entry = days[c.start]!.date
+    const sideTrips = [...c.side].filter((t) => t.start_date <= days[c.last]!.date)
+    return {
+      entry, exit: days[c.last]!.date, span, usDays: c.us, sideTrips, trips: [...c.trips],
+      status: statusOf(span), leaveBy: days[Math.min(days.length - 1, c.start + LIMIT - 1)]!.date,
+    }
+  }
+}
+
+/** Most US days in any 365-day window that ends inside the range. */
+export function usDaysPerYearPeak(days: DayRecord[], from: string, to: string): { days: number; end: string } {
+  let sum = 0, best = { days: 0, end: from }
+  for (let i = 0; i < days.length; i++) {
+    sum += days[i]!.zones.has('usa') ? 1 : 0
+    if (i >= 365) sum -= days[i - 365]!.zones.has('usa') ? 1 : 0
+    const date = days[i]!.date
+    if (date >= from && date <= to && sum > best.days) best = { days: sum, end: date }
+  }
+  return best
 }

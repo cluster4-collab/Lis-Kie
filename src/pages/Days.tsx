@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
 import { addDays, format, parseISO, subDays } from 'date-fns'
 import { AlertTriangle, CheckCircle2, ExternalLink, Info, XCircle } from 'lucide-react'
-import { useData } from '../lib/data'
+import { useData, usePeople } from '../lib/data'
 import { supabase } from '../lib/supabase'
 import { fmt, todayISO } from '../lib/format'
 import {
-  CLOSE_AT, LIMIT, WINDOW, ZONE_LABEL, dayMap, earliestFit, rolling, statusOf, stayChecks,
+  CLOSE_AT, LIMIT, WINDOW, ZONE_LABEL, dayMap, earliestFit, rolling, usDaysPerYearPeak, usVisits, statusOf, stayChecks,
   type DayRecord, type RollingPoint, type StayCheck, type Status, type Zone,
 } from '../lib/residency'
 import { Empty } from '../components/ui'
@@ -20,6 +20,64 @@ const STATUS: Record<Status, { label: string; cls: string; Icon: typeof CheckCir
   fine: { label: "You're fine", cls: 'bg-[#e6f6e9] text-[#006c10]', Icon: CheckCircle2 },
   close: { label: 'Cutting it close', cls: 'bg-[#fff3d6] text-[#7a5200]', Icon: AlertTriangle },
   over: { label: 'Over the limit', cls: 'bg-[#fde4e4] text-[#a51f20]', Icon: XCircle },
+}
+
+function EstaCard({ days, year }: { days: DayRecord[]; year: number }) {
+  const { settings, reload } = useData()
+  const people = usePeople()
+  const r = settings.residency ?? {}
+  const yFrom = `${year}-01-01`, yTo = `${year}-12-31`
+  const visits = usVisits(days).filter((v) => v.exit >= yFrom && v.entry <= yTo)
+  const worst: Status | null = visits.length ? (visits.some((v) => v.status === 'over') ? 'over' : visits.some((v) => v.status === 'close') ? 'close' : 'fine') : null
+  const longest = visits.reduce((m, v) => Math.max(m, v.span), 0)
+  const peak = usDaysPerYearPeak(days, yFrom, yTo)
+  const lastExit = visits.at(-1)?.exit
+  async function setExpiry(name: string, date: string) {
+    const esta = { ...(r.esta ?? {}) }
+    if (date) esta[name] = date; else delete esta[name]
+    await supabase.from('settings').update({ residency: { ...r, esta } }).eq('id', 1)
+    await reload()
+  }
+  return (
+    <div className="card md:col-span-2 xl:col-span-1">
+      <div className="flex items-start gap-2">
+        <p className="text-sm font-semibold text-muted">United States · ESTA</p>
+        {worst && <span className="ml-auto"><StatusPill status={worst} small /></span>}
+      </div>
+      {visits.length ? (<>
+        <p className="mt-1 text-4xl font-extrabold">{longest}<span className="text-base font-semibold text-muted"> of {LIMIT} days, longest visit</span></p>
+        <ul className="mt-3 space-y-2 text-sm">
+          {visits.map((v) => (
+            <li key={v.entry} className="rounded-2xl bg-grey-tint px-3 py-2">
+              <div className="flex items-center gap-2">
+                <b className="min-w-0 flex-1 truncate">{v.trips.map((t) => t.name).join(' + ') || 'US visit'}</b>
+                <span className="tabular-nums">{v.span} days</span>
+              </div>
+              <p className="text-xs text-muted">{fmt(v.entry, 'd MMM')} to {fmt(v.exit, 'd MMM yyyy')}{v.sideTrips.length ? ` · includes ${v.sideTrips.map((t) => t.name).join(', ')}, which doesn't restart the 90 days` : ''}</p>
+              {v.status !== 'fine' && <p className={`mt-1 text-xs font-semibold ${v.status === 'over' ? 'text-[#a51f20]' : 'text-[#7a5200]'}`}>{v.status === 'over' ? `Over: leave by ${fmt(v.leaveBy, 'EEE d MMM')} (day ${LIMIT}).` : `Only ${LIMIT - v.span} days to spare. Last day allowed is ${fmt(v.leaveBy, 'EEE d MMM')}.`}</p>}
+            </li>
+          ))}
+        </ul>
+        {peak.days > 180 && <p className="mt-2 text-xs font-semibold text-[#7a5200]">{peak.days} US days in the 12 months to {fmt(peak.end, 'd MMM')}. That's legal visit by visit, but border officers may question you if you spend more than about half the year in the US.</p>}
+      </>) : <p className="mt-2 text-sm text-muted">No US visits in {year}.</p>}
+      <div className="mt-3 space-y-1.5 rounded-2xl bg-grey-tint p-3 text-xs">
+        <p className="font-bold">ESTA expiry dates</p>
+        {people.map((name) => {
+          const exp = r.esta?.[name] ?? ''
+          const short = exp && lastExit && exp < lastExit
+          return (
+            <label key={name} className="flex flex-wrap items-center gap-2">
+              <span className="w-10 font-semibold">{name}</span>
+              <input type="date" className="rounded-lg border border-line bg-white px-2 py-1" defaultValue={exp} onBlur={(e) => e.target.value !== exp && setExpiry(name, e.target.value)} />
+              {short ? <span className="font-semibold text-[#a51f20]">Runs out before your last US visit ends. Renew before you fly.</span> : !exp ? <span className="text-muted">Not added yet</span> : null}
+            </label>
+          )
+        })}
+        <p className="text-muted">An ESTA lasts 2 years, or until your passport expires if that's sooner. A new passport needs a new ESTA.</p>
+      </div>
+      <p className="mt-3 text-xs text-muted">ESTA allows up to {LIMIT} days per visit, with no extensions. A short trip to Canada, Mexico or a nearby island doesn't restart the clock. Check US government rules before you travel.</p>
+    </div>
+  )
 }
 
 const SCENARIO_KEY = 'lk-cyprus-schengen'
@@ -85,7 +143,7 @@ export function Days() {
     const mm = `${year}-${String(m + 1).padStart(2, '0')}`
     const ds = inYear.filter((d) => d.date.startsWith(mm))
     const c = (z: Zone) => ds.filter((d) => d.zones.has(z)).length
-    return { mm, uk: c('uk'), schengen: c('schengen'), cyprus: c('cyprus'), za: c('south-africa'), other: c('other') + c('ireland'), unplanned: c('unplanned') }
+    return { mm, uk: c('uk'), schengen: c('schengen'), cyprus: c('cyprus'), za: c('south-africa'), us: c('usa'), other: c('other') + c('ireland'), unplanned: c('unplanned') }
   })
 
   return (
@@ -114,13 +172,14 @@ export function Days() {
         <TaxResidency days={days} year={year} />
 
         <div>
-          <h2 className="text-xl font-bold">Travel limits: {LIMIT} days in any {WINDOW}</h2>
-          <p className="text-sm text-muted">{resident ? 'How long a UK passport lets you stay in the Schengen area. As residents, you have no limit in Cyprus.' : 'How long a UK passport lets you stay. Schengen and Cyprus are counted separately.'}</p>
+          <h2 className="text-xl font-bold">Visa and stay limits</h2>
+          <p className="text-sm text-muted">{resident ? 'How long a UK passport lets you stay in the Schengen area and, on an ESTA, the US. As residents, you have no limit in Cyprus.' : 'How long a UK passport lets you stay. Schengen and Cyprus are counted separately.'}</p>
         </div>
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {allZones.map((z) => z.zone === 'cyprus' && resident
             ? <ResidentCard key={z.zone} onChange={setResident} />
             : <ZoneCard key={z.zone} z={z} year={year} joins={joins} resident={resident} onResident={setResident} />)}
+          <EstaCard days={days} year={year} />
         </div>
 
         <div className="card">
@@ -164,18 +223,18 @@ export function Days() {
 
         <div className="card overflow-x-auto">
           <h2 className="text-lg font-bold">Month by month</h2>
-          <table className="mt-3 w-full min-w-[560px] text-sm">
-            <thead><tr className="text-left text-muted"><th className="py-2 font-semibold">Month</th><th className="text-right font-semibold">UK</th><th className="text-right font-semibold">Schengen</th><th className="text-right font-semibold">Cyprus</th><th className="text-right font-semibold">South Africa</th><th className="text-right font-semibold">Elsewhere</th><th className="text-right font-semibold">Not planned</th></tr></thead>
+          <table className="mt-3 w-full min-w-[620px] text-sm">
+            <thead><tr className="text-left text-muted"><th className="py-2 font-semibold">Month</th><th className="text-right font-semibold">UK</th><th className="text-right font-semibold">Schengen</th><th className="text-right font-semibold">Cyprus</th><th className="text-right font-semibold">South Africa</th><th className="text-right font-semibold">USA</th><th className="text-right font-semibold">Elsewhere</th><th className="text-right font-semibold">Not planned</th></tr></thead>
             <tbody>
               {months.map((m) => (
                 <tr key={m.mm} className="border-t border-line">
                   <td className="py-2 font-semibold">{fmt(m.mm + '-01', 'MMMM')}</td>
-                  {[m.uk, m.schengen, m.cyprus, m.za, m.other, m.unplanned].map((v, i) => <td key={i} className={`text-right tabular-nums ${v ? '' : 'text-muted'}`}>{v || '–'}</td>)}
+                  {[m.uk, m.schengen, m.cyprus, m.za, m.us, m.other, m.unplanned].map((v, i) => <td key={i} className={`text-right tabular-nums ${v ? '' : 'text-muted'}`}>{v || '–'}</td>)}
                 </tr>
               ))}
               <tr className="border-t-2 border-ink font-bold">
                 <td className="py-2">Total</td>
-                {(['uk', 'schengen', 'cyprus', 'za', 'other', 'unplanned'] as const).map((k) => <td key={k} className="text-right tabular-nums">{months.reduce((s, m) => s + m[k], 0)}</td>)}
+                {(['uk', 'schengen', 'cyprus', 'za', 'us', 'other', 'unplanned'] as const).map((k) => <td key={k} className="text-right tabular-nums">{months.reduce((s, m) => s + m[k], 0)}</td>)}
               </tr>
             </tbody>
           </table>

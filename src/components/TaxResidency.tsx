@@ -106,13 +106,24 @@ export function TaxResidency({ days, year }: { days: DayRecord[]; year: number }
   const sixty = { days: cy >= 60, other: !cyOther || cyOther.days <= 183, work: !!r.cy_ties?.work, home: !!r.cy_ties?.home }
   const cyVerdict: Verdict = cy > 183 ? 'resident' : Object.values(sixty).every(Boolean) ? 'resident' : sixty.days && sixty.other ? 'depends' : 'not'
 
+  // United States: substantial presence test, calendar year
+  const usYear = (y: number) => {
+    const entered = r.us_years?.[String(y)]
+    return { key: String(y), label: String(y), days: entered ?? countryDays(days, 'usa', `${y}-01-01`, `${y}-12-31`), entered: entered !== undefined }
+  }
+  const us = countryDays(days, 'usa', `${year}-01-01`, `${year}-12-31`)
+  const usPrev = [usYear(year - 1), usYear(year - 2)]
+  const usWeighted = us + usPrev[0]!.days / 3 + usPrev[1]!.days / 6
+  const usMeets = us >= 31 && usWeighted >= 183
+  const usVerdict: Verdict = usMeets ? (us < 183 ? 'depends' : 'resident') : 'not'
+
   return (
     <div className="space-y-3">
       <div>
         <h2 className="text-xl font-bold">Tax residency</h2>
         <p className="text-sm text-muted">Each country counts over its own tax year. These are guides only: check your position with your accountant.</p>
       </div>
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-2">
         {/* UK */}
         <div className="card space-y-3">
           <div className="flex items-start gap-2">
@@ -182,6 +193,25 @@ export function TaxResidency({ days, year }: { days: DayRecord[]; year: number }
           <p className="text-xs text-muted">You'd need all three to become resident this way. Once resident, 330 days in a row outside South Africa ends it. Being "ordinarily resident" (South Africa being your real home) is a separate test this can't measure.</p>
           <YearInputs title="Earlier years" hint="Add South African days for years before your trips in the app, so the 5-year test is right."
             years={zaPrev.map((y) => ({ key: String(y.end), label: y.label, days: y.days, entered: y.entered }))} onSave={(next) => update({ ...r, za_years: next })} current={r.za_years} cols={5} />
+        </div>
+
+        {/* United States */}
+        <div className="card space-y-3">
+          <div className="flex items-start gap-2">
+            <p className="text-sm font-semibold text-muted">United States · {year}</p>
+            <span className="ml-auto"><VerdictPill v={usVerdict} /></span>
+          </div>
+          <p className="text-4xl font-extrabold">{us}<span className="text-base font-semibold text-muted"> days</span></p>
+          <p className="text-xs text-muted">1 Jan to 31 Dec. Substantial presence test for US tax. Any part of a day counts, except passing through in under 24 hours. This is separate from the ESTA stay limit below.</p>
+          <ul className="space-y-1.5 text-sm">
+            <Check ok={us >= 31}>At least 31 days in the US this year ({us})</Check>
+            <Check ok={usWeighted >= 183}>At least 183 days counting all of {year}, a third of {year - 1} and a sixth of {year - 2} ({Math.floor(usWeighted)})</Check>
+          </ul>
+          <p className="text-xs text-muted">{usMeets
+            ? us < 183 ? 'You meet the test, but with fewer than 183 days this year you can usually still be treated as non-resident under the closer connection exception, by filing IRS Form 8840 to show your tax home is elsewhere.' : '183 days or more this year: you would be US tax resident, unless a tax treaty says otherwise.'
+            : `You'd need ${Math.max(0, Math.ceil(183 - usWeighted))} more weighted days to meet the test.`}</p>
+          <YearInputs title="US days in earlier years" hint="Add them if you were in the US before your trips in the app."
+            years={usPrev} onSave={(next) => update({ ...r, us_years: next })} current={r.us_years} cols={2} />
         </div>
       </div>
     </div>

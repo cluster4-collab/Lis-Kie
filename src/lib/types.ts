@@ -96,6 +96,10 @@ export interface Residency {
   cy_resident?: boolean
   /** UK days entered by hand, keyed by the year a UK tax year starts in. */
   uk_years?: Record<string, number>
+  /** US days entered by hand, keyed by calendar year, for the substantial presence test. */
+  us_years?: Record<string, number>
+  /** ESTA expiry date for each traveller, keyed by display name. */
+  esta?: Record<string, string>
 }
 
 export interface PriceSet {
