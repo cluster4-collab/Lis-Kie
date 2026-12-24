@@ -32,7 +32,7 @@ interface Props {
   notice?: ReactNode
   /** Files to attach on save, for example the confirmation that was imported. */
   attach?: File[]
-  onSaved?: (tripId: string | null) => void
+  onSaved?: (tripId: string | null, bookingId: string) => void
 }
 
 export function BookingForm({ onClose, existing: saved, tripId, kind: initialKind, draft, notice, attach, onSaved }: Props) {
@@ -95,6 +95,7 @@ export function BookingForm({ onClose, existing: saved, tripId, kind: initialKin
         due_date: status === 'booked' ? dueDate || null : null,
         due_amount: status === 'booked' && dueAmount ? Number(dueAmount) : null, link: link.trim() || null,
         directions: directions.trim() || null, access_info: access.trim() || null, notes: notes.trim() || null, images,
+        ...(draft ? { listing: draft.listing ?? null } : {}),
       }
       const id = saved?.id ?? crypto.randomUUID()
       const { error } = saved
@@ -103,7 +104,7 @@ export function BookingForm({ onClose, existing: saved, tripId, kind: initialKin
       if (error) throw new Error(error.message)
       if (newFiles.length) await uploadAttachments(id, newFiles)
       await reload()
-      if (onSaved) onSaved(row.trip_id)
+      if (onSaved) onSaved(row.trip_id, id)
       else onClose()
     } catch (err) { setError((err as Error).message); setBusy(false) }
   }
