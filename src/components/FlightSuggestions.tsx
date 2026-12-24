@@ -7,7 +7,7 @@ import { fmt, gbp, iso, todayISO } from '../lib/format'
 import type { FlightPrefs, Trip } from '../lib/types'
 import { AIRPORTS } from '../lib/airports'
 import {
-  DEFAULT_PREFS, HORIZON_DAYS, airportLabel, airportTown, cabinName, hasLegroom, sortOffers, changesAirport, clock, day, daysOver, hm, hopType, isAirport, isDirect,
+  DEFAULT_PREFS, HORIZON_DAYS, airportCountry, airportLabel, airportTown, cabinName, hasLegroom, sortOffers, changesAirport, clock, day, daysOver, hm, hopType, isAirport, isDirect,
   isTight, matchesPlan, offerForm, pitchOf, planFor, previousTrip, rank, samePlan, seatTip,
   type Badge, type FlightOption, type FlightPlan, type FlightSearch, type Offer,
 } from '../lib/flights'
@@ -166,9 +166,8 @@ export function FlightSuggestions({ trip }: { trip: Trip }) {
   else if (!hasRoute) bodyEl = note(
     !plan.from_codes.length && !prev ? `This is your first stop, so tell us where you'll fly from.` : `We're not sure which airport to use for ${!plan.to_codes.length ? trip.place : prev?.place}.`,
     <button className="btn-dark" onClick={() => setEditRoute(true)}>Choose airports</button>)
-  else if (hop === 'none') bodyEl = note(`No flight needed. ${prev?.name ?? 'Your last stop'} and ${trip.name} share the same airport.`)
+  else if (hop === 'domestic' && !anyway) bodyEl = note(`No flight needed. ${prev && !plan.from_custom ? `${prev.name} and ${trip.name} are both` : 'Both ends are'} in ${countryIn(plan.to_codes[0]!)}.`, <button className="text-sm font-semibold underline" onClick={() => setAnyway(true)}>See flights anyway</button>)
   else if (booked && !anyway) bodyEl = note(<>You already have a flight for this trip: <b>{booked.title}</b>.</>, <button className="btn-ghost" onClick={() => setAnyway(true)}>See flights anyway</button>)
-  else if (hop === 'drive' && !anyway) bodyEl = note(`${prev?.name ?? 'Your last stop'} to ${trip.name} looks like a drive.`, <button className="btn-ghost" onClick={() => setAnyway(true)}>See flights anyway</button>)
   else if (tooEarly) bodyEl = note(<>Airlines haven't put these flights on sale yet. They usually open about 11 months ahead, so expect options here from around <b>{fmt(iso(addDays(parseISO(trip.start_date), -HORIZON_DAYS)), 'd MMMM yyyy')}</b>.</>)
   else bodyEl = (
     <div className="mt-4 space-y-4">
@@ -223,6 +222,8 @@ export function FlightSuggestions({ trip }: { trip: Trip }) {
   )
 }
 
+/** Country name as it reads after "in". */
+const countryIn = (code: string) => airportCountry(code).replace(/^(?=United |Netherlands|Philippines|Bahamas|Maldives|Seychelles)/, 'the ')
 const titleOf = (o: FlightOption) => `${airportLabel(o.legs[0]!.from)} to ${airportLabel(o.legs.at(-1)!.to)}`
 
 function Skeleton({ label }: { label?: string }) {
