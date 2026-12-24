@@ -12,6 +12,7 @@ import { Budget } from './pages/Budget'
 import { Money } from './pages/Money'
 import { SettingsPage } from './pages/Settings'
 import { Days } from './pages/Days'
+import { Import } from './pages/Import'
 
 function NewPassword() {
   const [pw, setPw] = useState('')
@@ -50,6 +51,7 @@ function Gate() {
         <Route path="budget" element={<Budget />} />
         <Route path="money" element={<Money />} />
         <Route path="days" element={<Days />} />
+        <Route path="import" element={<Import />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<Overview />} />
       </Route>

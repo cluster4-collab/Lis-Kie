@@ -2,17 +2,8 @@ import { useEffect, useState } from 'react'
 import { useData, usePeople } from '../../lib/data'
 import { HOME_CATEGORIES, TRIP_CATEGORIES, type Expense, type Split } from '../../lib/types'
 import { todayISO } from '../../lib/format'
+import { CURRENCIES, toGBP } from '../../lib/currency'
 import { ErrorText, Field, Modal, Seg } from '../ui'
-
-const CURRENCIES = ['GBP', 'EUR', 'USD', 'ZAR', 'JPY', 'CHF', 'AUD', 'CAD', 'NZD', 'SEK', 'NOK', 'DKK', 'CZK', 'PLN', 'HUF', 'TRY', 'MAD', 'AED', 'THB', 'INR', 'MXN', 'SGD']
-
-async function toGBP(amount: number, currency: string) {
-  if (currency === 'GBP') return amount
-  const r = await fetch(`https://api.frankfurter.dev/v1/latest?base=${currency}&symbols=GBP`)
-  if (!r.ok) throw new Error('Could not fetch the exchange rate. Enter the amount in £ instead.')
-  const j = await r.json()
-  return Math.round(amount * j.rates.GBP * 100) / 100
-}
 
 export function ExpenseForm({ onClose, existing }: { onClose: () => void; existing?: Expense }) {
   const { trips, currentTrip, save, remove, me } = useData()
