@@ -6,6 +6,7 @@ import { displayName, openAttachment, useAttachments } from '../lib/attachments'
 import { stayShare } from '../lib/calc'
 import { Modal } from './ui'
 import { Lightbox, PhotoStrip } from './Photos'
+import { HotelInfo } from './HotelInfo'
 import { BookingForm } from './forms/BookingForm'
 
 export function BookingDetail({ booking, onClose }: { booking: Booking; onClose: () => void }) {
@@ -37,9 +38,11 @@ export function BookingDetail({ booking, onClose }: { booking: Booking; onClose:
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-xl font-extrabold">{gbp(b.cost)}</span>
-          {isStay && b.end_date && <span className="text-sm text-muted">{nights(b.start_date, b.end_date)} nights · {gbp(b.cost / Math.max(1, nights(b.start_date, b.end_date)))} a night</span>}
+          {isStay && b.end_date && <span className="text-sm text-muted">{nights(b.start_date, b.end_date)} {nights(b.start_date, b.end_date) === 1 ? 'night' : 'nights'} · {gbp(b.cost / Math.max(1, nights(b.start_date, b.end_date)))} a night</span>}
           {share != null && <span className="chip bg-rose-tint text-rose-dark">{share.toFixed(1)}% of the yearly stay budget</span>}
         </div>
+        {b.kind === 'booking' && <HotelInfo booking={b} />}
+        {b.kind === 'airbnb' && !b.images.length && <p className="rounded-2xl bg-grey-tint p-4 text-sm">To see photos, tap Share on the listing in Airbnb, copy the link, and add it under Edit. Airbnb doesn't let us look a home up by name.</p>}
         {b.directions && (
           <section className="rounded-2xl bg-blue-tint p-4">
             <p className="text-xs font-bold uppercase tracking-wider text-blue">How to get there</p>
@@ -70,7 +73,7 @@ export function BookingDetail({ booking, onClose }: { booking: Booking; onClose:
           </section>
         )}
         <div className="flex gap-2">
-          {b.link && <a className="btn-ghost" href={b.link} target="_blank" rel="noreferrer">Open listing</a>}
+          {b.link && <a className="btn-ghost" href={b.link} target="_blank" rel="noreferrer">{/booking\.com/.test(b.link) ? 'Open on Booking.com' : 'Open listing'}</a>}
           <button className="btn-primary flex-1" onClick={() => setEditing(true)}>Edit, add notes or files</button>
         </div>
       </div>

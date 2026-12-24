@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useData } from '../lib/data'
 import { tripTotals } from '../lib/calc'
@@ -31,6 +31,13 @@ export function Trips() {
   const [editTrip, setEditTrip] = useState(false)
   const [newBooking, setNewBooking] = useState<BookingKind | null>(null)
   const [openBooking, setOpenBooking] = useState<Booking | null>(null)
+  // Arriving from an import opens the booking it saved.
+  const arrived = bookings.find((b) => b.id === params.get('booking'))
+  useEffect(() => {
+    if (!arrived) return
+    setOpenBooking(arrived)
+    setParams((p) => { p.delete('booking'); return p }, { replace: true })
+  }, [arrived, setParams])
   const [lightbox, setLightbox] = useState<number | null>(null)
   const brollPhotos = usePlacePhotos(trip?.place)
   const broll = brollPhotos.map((p) => p.url)

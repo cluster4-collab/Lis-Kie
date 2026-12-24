@@ -9,6 +9,8 @@ Travel and expenses app for Lis and Kie: calendar, trips and stays (flights, Air
 
 - Booking import (`/import`) reads Airbnb and Booking.com bookings from screenshots, PDFs and pasted text, all in the browser (screenshots with Tesseract). `src/lib/readConfirmation.ts` gets the text, `src/lib/parseBooking.ts` finds the details. `public/sw.js` only receives what Android's Share menu sends.
 
+- Hotels are looked up by the `hotel-details` edge function (Google Hotels through SerpApi, up to two searches a booking). `src/components/HotelInfo.tsx` shows the match and lets you change it.
+
 ## Run locally
 
 ```

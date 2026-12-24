@@ -38,6 +38,38 @@ export interface Booking {
   images: string[]
   /** The planned flight picked from the suggestions. Choosing another one swaps it. */
   suggested?: boolean
+  listing?: Listing | null
+}
+
+/** A hotel's public details, from Google Hotels. */
+export interface Hotel {
+  token: string
+  name: string
+  address: string | null
+  phone: string | null
+  lat: number | null
+  lng: number | null
+  /** Metres from the coordinates on the confirmation, when it had them. */
+  away: number | null
+  website: string | null
+  description: string | null
+  stars: number | null
+  rating: number | null
+  reviews: number | null
+  amenities: string[]
+  check_in: string | null
+  check_out: string | null
+  images: string[]
+}
+
+/** What the hotel-details function found for a booking. "pending" means it hasn't looked yet. */
+export interface Listing {
+  status: 'pending' | 'matched' | 'choose' | 'none'
+  hotel?: Hotel | null
+  options?: Hotel[]
+  lat?: number | null
+  lng?: number | null
+  at?: string
 }
 
 export type Split = 'even' | 'payer_only' | 'other_only'

@@ -24,6 +24,8 @@ export interface ParsedBooking {
   directions: string | null
   access_info: string | null
   notes: string | null
+  /** Where the property is, when the confirmation gives coordinates. */
+  at: { lat: number; lng: number } | null
 }
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
@@ -161,11 +163,12 @@ function findMoney(text: string, fallback?: string): FoundMoney[] {
 
 /** The first amount shortly after a label, on its line or one of the next two. */
 function moneyAfter(text: string, label: RegExp): Money | null {
-  for (const m of text.matchAll(new RegExp(label.source, 'gi'))) {
+  for (const m of text.matchAll(new RegExp(`^\\W*(?:${label.source})`, 'gim'))) {
     const rest = text.slice(m.index + m[0].length).split('\n').slice(0, 3).join('\n').slice(0, 90)
     const code = rest.match(new RegExp(`^[^\\n]{0,12}\\((${CODES})\\)`))?.[1]
     const hit = findMoney(rest, code)[0]
-    if (hit) return { amount: hit.amount, currency: hit.currency }
+    // "Total price of the reservation. If you cancel… £50" is a sentence, not a price line.
+    if (hit && !/[.!?;]\s|(?:\w+\W+){6}/.test(rest.slice(0, hit.index).replace(/^\s*\([^)]*\)/, ''))) return { amount: hit.amount, currency: hit.currency }
   }
   return null
 }
@@ -215,7 +218,9 @@ function findAddress(text: string): string | null {
     if (!l || /^(phone|get directions|show directions|directions|email|gps|check|view|map|house|print|contact|property|reservation|booking|who['’]?s|guests?\b|confirmation|cancellation|getting|payment|message|house|wi-?fi|\+?\d[\d\s()-]{7,}$)/i.test(l)) break
     out.push(l)
   }
-  const s = out.join(', ').replace(/,\s*,/g, ',').replace(/\s*[-–]?\s*(?:show|get) (?:directions|map).*$/i, '')
+  // Keep the readable address when the local script is repeated after it.
+  const latin = out.join(', ').split(/,\s*/).filter((x) => !/[^\u0000-\u024f\u2000-\u206f]/.test(x))
+  const s = (latin.length > 1 ? latin : out).join(', ').replace(/,\s*,/g, ',').replace(/\s*[-–]?\s*(?:show|get) (?:directions|map).*$/i, '')
   return s.length > 5 ? s : null
 }
 
@@ -296,6 +301,7 @@ export function parseBooking(raw: string, today: string, links: PageLink[] = [],
   const found = findLink(text, links)
   const title = titleAbove(blocks) ?? (provider === 'booking' ? found?.label ?? null : null) ?? findTitle(text, provider) ?? found?.label ?? null
   const address = findAddress(apart) ?? findAddress(text)
+  const gps = text.match(/([NS])\s*0*(\d{1,2})°\s*(\d[\d.]*)['’]?,?\s*([EW])\s*0*(\d{1,3})°\s*(\d[\d.]*)/)
   const phoneIn = (t: string) => t.match(/\b(?:phone|telephone|tel)\b[^\n+\d]{0,12}\n?(\+?\d[\d ()-]{7,17}\d)/i)?.[1]
   const phone = phoneIn(apart) ?? phoneIn(text) ?? null
   const host = text.match(/\bhosted by ([^\n,.·|]{2,40})/i)?.[1]
@@ -310,5 +316,6 @@ export function parseBooking(raw: string, today: string, links: PageLink[] = [],
     details: [host && `Hosted by ${line(host)}`, party].filter(Boolean).join(' · ') || null,
     directions: address, access_info: phone ? `Phone ${phone}` : null,
     notes: [cancel && `Cancellation: ${line(cancel)!.replace(/^cancellation(?: policy)?:? /i, '')}`, pin && `Booking.com PIN ${pin}`].filter(Boolean).join('\n') || null,
+    at: gps ? { lat: (gps[1] === 'S' ? -1 : 1) * (+gps[2]! + +gps[3]! / 60), lng: (gps[4] === 'W' ? -1 : 1) * (+gps[5]! + +gps[6]! / 60) } : null,
   }
 }

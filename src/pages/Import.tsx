@@ -111,6 +111,11 @@ export function Import() {
   const replacing = bookings.find((b) => b.id === (picked.current ? target : auto))
   const choose = (id: string | null) => { picked.current = true; setTarget(id); setReview((r) => r && { ...r }) }
 
+  // Straight to the saved booking, where its hotel is looked up.
+  const done = (trip: string | null, booking: string) => nav(`/trips?${new URLSearchParams({ ...(trip ? { trip } : {}), booking })}`)
+  // An estimate's link and photos are only kept for an Airbnb over the same nights: a hotel is looked up afresh.
+  const fresh = !!replacing && replacing.status === 'estimate' && !(review?.parsed.provider === 'airbnb' && replacing.kind === 'airbnb' && covers(replacing))
+
   if (review?.parsed.cancelled) {
     const same = matches?.same
     return (
@@ -167,16 +172,18 @@ export function Import() {
         </form>
       </details>
 
-      {blank && <BookingForm kind="airbnb" onClose={() => setBlank(false)} onSaved={(id) => nav(id ? `/trips?trip=${id}` : '/trips')} />}
+      {blank && <BookingForm kind="airbnb" onClose={() => setBlank(false)} onSaved={done} />}
       {review && matches && (
         <BookingForm key={replacing?.id ?? 'new'} existing={replacing} attach={review.files}
           draft={{
             ...review.draft,
             // Keep what was already written on the booking being updated.
             ...(replacing ? Object.fromEntries((['notes', 'directions', 'access_info', 'details'] as const).filter((k) => replacing[k]).map((k) => [k, review.draft[k] && !replacing[k]!.includes(review.draft[k]!) ? `${replacing[k]}${k === 'details' ? ' · ' : '\n'}${review.draft[k]}` : replacing[k]])) : {}),
+            ...(fresh ? { images: [], link: review.draft.link ?? null } : {}),
+            listing: (!fresh && replacing?.listing) || { status: 'pending', ...review.parsed.at },
             trip_id: replacing?.trip_id ?? bestTrip(review.parsed, trips)?.id ?? null,
           }}
-          onClose={() => setReview(null)} onSaved={(id) => nav(id ? `/trips?trip=${id}` : '/trips')}
+          onClose={() => setReview(null)} onSaved={done}
           notice={<div className="space-y-2 text-sm">
             {matches.same && <p className="rounded-xl bg-blue-tint px-3 py-2">You already have this booking. Saving updates it.</p>}
             {planned.length > 0 && <div className="rounded-xl bg-blue-tint px-3 py-2">
