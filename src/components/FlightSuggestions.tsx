@@ -203,7 +203,7 @@ export function FlightSuggestions({ trip }: { trip: Trip }) {
         </ul>
         {sorted.length > 4 && <button className="btn-ghost w-full" onClick={() => setShowAll(!showAll)}>{showAll ? 'Show fewer' : `Show ${sorted.length - 4} more`}</button>}
         <p className="text-xs text-muted">
-          Checked {formatDistanceToNow(parseISO(current!.searched_at), { addSuffix: true })} on Google Flights. Prices are one way for {plan.adults === 1 ? '1 person' : `all ${plan.adults} of you`} and can change until you book.
+          Checked {formatDistanceToNow(parseISO(current!.searched_at), { addSuffix: true })} on Google Flights. Prices are one way for {plan.adults === 1 ? '1 person' : plan.adults === 2 ? 'both of you' : `all ${plan.adults} of you`} and can change until you book.
           {prefs.weekly && plan.auto && !booked ? ' Your planned date updates by itself every week.' : ''}{res.searches_left != null ? ` ${res.searches_left} live searches left this month.` : ''}
           {' '}Legroom is the airline's standard seat. Whether an exit row or extra legroom seat is free only shows on the seat map when you book.
         </p>
