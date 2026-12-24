@@ -5,6 +5,7 @@ Travel and expenses app for Lis and Kie: calendar, trips and stays (flights, Air
 - React + Vite + Tailwind, hosted on Vercel
 - Supabase (Postgres, auth, realtime). Only emails in the `members` table can see data (row-level security).
 - `src/lib/prices.ts` holds typical local prices per country; edits made in the app are saved in `price_cache`.
+- Flight suggestions on each trip come from Google Flights through SerpApi. `src/lib/flights.ts` picks the route and ranks options; the `flight-suggestions` edge function does the searches (secret `SERPAPI_KEY`). A daily database job refreshes trips whose results are a week old, and stops when fewer than 60 searches are left for the month.
 
 ## Run locally
 
