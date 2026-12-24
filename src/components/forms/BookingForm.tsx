@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useData } from '../../lib/data'
 import { KIND_META, STAY_KINDS, type Booking, type BookingKind, type BookingStatus } from '../../lib/types'
@@ -21,11 +21,26 @@ export async function fetchListingPhotos(link: string, name: string, place: stri
   return found
 }
 
-export function BookingForm({ onClose, existing, tripId, kind: initialKind }: { onClose: () => void; existing?: Booking; tripId?: string | null; kind?: BookingKind }) {
+interface Props {
+  onClose: () => void
+  existing?: Booking
+  tripId?: string | null
+  kind?: BookingKind
+  /** Details read from a confirmation. They fill the form, over the saved values when there's an existing booking. */
+  draft?: Partial<Booking>
+  /** Shown above the form, for example what to check after an import. */
+  notice?: ReactNode
+  /** Files to attach on save, for example the confirmation that was imported. */
+  attach?: File[]
+  onSaved?: (tripId: string | null) => void
+}
+
+export function BookingForm({ onClose, existing: saved, tripId, kind: initialKind, draft, notice, attach, onSaved }: Props) {
+  const existing = saved || draft ? { ...saved, ...draft } as Partial<Booking> : undefined
   const { remove, trips, reload } = useData()
-  const trip = trips.find((t) => t.id === (existing?.trip_id ?? tripId))
   const [kind, setKind] = useState<BookingKind>(existing?.kind ?? initialKind ?? 'flight')
   const [trip_id, setTripId] = useState(existing?.trip_id ?? tripId ?? '')
+  const trip = trips.find((t) => t.id === trip_id)
   const [title, setTitle] = useState(existing?.title ?? '')
   const [details, setDetails] = useState(existing?.details ?? '')
   const [reference, setReference] = useState(existing?.reference ?? '')
@@ -33,7 +48,7 @@ export function BookingForm({ onClose, existing, tripId, kind: initialKind }: { 
   const [startTime, setStartTime] = useState(existing?.start_time ?? '')
   const [end, setEnd] = useState(existing?.end_date ?? '')
   const [endTime, setEndTime] = useState(existing?.end_time ?? '')
-  const [cost, setCost] = useState(existing ? String(existing.cost) : '')
+  const [cost, setCost] = useState(existing?.cost != null ? String(existing.cost) : '')
   const [status, setStatus] = useState<BookingStatus>(existing?.status ?? 'paid')
   const [dueDate, setDueDate] = useState(existing?.due_date ?? '')
   const [dueAmount, setDueAmount] = useState(existing?.due_amount != null ? String(existing.due_amount) : '')
@@ -43,8 +58,8 @@ export function BookingForm({ onClose, existing, tripId, kind: initialKind }: { 
   const [notes, setNotes] = useState(existing?.notes ?? '')
   const [images, setImages] = useState<string[]>(existing?.images ?? [])
   const [photoUrl, setPhotoUrl] = useState('')
-  const [newFiles, setNewFiles] = useState<File[]>([])
-  const { files, refresh } = useAttachments(existing?.id)
+  const [newFiles, setNewFiles] = useState<File[]>(attach ?? [])
+  const { files, refresh } = useAttachments(saved?.id)
   const [busy, setBusy] = useState(false)
   const [photoNote, setPhotoNote] = useState<string | null>(null)
   const [fetching, setFetching] = useState(false)
@@ -81,20 +96,22 @@ export function BookingForm({ onClose, existing, tripId, kind: initialKind }: { 
         due_amount: status === 'booked' && dueAmount ? Number(dueAmount) : null, link: link.trim() || null,
         directions: directions.trim() || null, access_info: access.trim() || null, notes: notes.trim() || null, images,
       }
-      const id = existing?.id ?? crypto.randomUUID()
-      const { error } = existing
+      const id = saved?.id ?? crypto.randomUUID()
+      const { error } = saved
         ? await supabase.from('bookings').update(row).eq('id', id)
         : await supabase.from('bookings').insert({ id, ...row })
       if (error) throw new Error(error.message)
       if (newFiles.length) await uploadAttachments(id, newFiles)
       await reload()
-      onClose()
+      if (onSaved) onSaved(row.trip_id)
+      else onClose()
     } catch (err) { setError((err as Error).message); setBusy(false) }
   }
 
   return (
-    <Modal title={existing ? 'Edit booking' : 'Add a booking'} onClose={onClose} wide>
+    <Modal title={draft ? 'Check and save' : saved ? 'Edit booking' : 'Add a booking'} onClose={onClose} wide>
       <form onSubmit={submit} className="space-y-4">
+        {notice}
         <div className="flex flex-wrap gap-2">
           {KINDS.map((k) => <button type="button" key={k} className="pill" aria-pressed={k === kind} onClick={() => setKind(k)}>{KIND_META[k].label}</button>)}
         </div>
@@ -188,15 +205,15 @@ export function BookingForm({ onClose, existing, tripId, kind: initialKind }: { 
             </ul>
           )}
           <input type="file" multiple accept="image/*,application/pdf,.pkpass" className="block w-full text-sm file:mr-3 file:rounded-xl file:border-0 file:bg-grey-tint file:px-3 file:py-2 file:font-semibold"
-            onChange={(e) => setNewFiles(Array.from(e.target.files ?? []))} />
+            onChange={(e) => setNewFiles([...(attach ?? []), ...Array.from(e.target.files ?? [])])} />
           {newFiles.length > 0 && <p className="text-xs text-muted">{newFiles.length} file{newFiles.length > 1 ? 's' : ''} will upload when you save.</p>}
         </div>
 
         <ErrorText error={error} />
         <div className="flex gap-2 pt-2">
-          {existing && (
+          {saved && !draft && (
             <button type="button" className="btn-ghost text-rose-dark" disabled={busy}
-              onClick={async () => { if (confirm('Delete this booking?')) { await remove('bookings', existing.id); onClose() } }}>
+              onClick={async () => { if (confirm('Delete this booking?')) { await remove('bookings', saved.id); onClose() } }}>
               Delete
             </button>
           )}

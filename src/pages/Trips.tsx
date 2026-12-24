@@ -39,7 +39,7 @@ export function Trips() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div><p className="eyebrow">2027</p><h1 className="display text-4xl font-semibold">Your trips</h1></div>
-        <button className="btn-dark" onClick={() => setNewTrip(true)}>+ Plan a trip</button>
+        <div className="flex flex-wrap justify-end gap-2"><Link to="/import" className="btn-ghost">Import a booking</Link><button className="btn-dark" onClick={() => setNewTrip(true)}>+ Plan a trip</button></div>
       </div>
       {trips.length === 0 ? (
         <Empty title="No trips yet">Start with a place and rough dates. You can add flights and stays after.</Empty>
@@ -128,6 +128,7 @@ export function Trips() {
                   <h3 className="text-lg font-bold">Add a booking</h3>
                   <p className="text-sm text-muted">For house swaps, note who you swap with, keys and house rules.</p>
                   <div className="mt-3 flex flex-wrap gap-2">
+                    <Link to="/import" className="btn-dark">Import from a screenshot</Link>
                     {(['flight', 'airbnb', 'booking', 'swap', 'train', 'car', 'other'] as BookingKind[]).map((k) => (
                       <button key={k} className="btn-ghost" onClick={() => setNewBooking(k)}>+ {KIND_META[k].label}</button>
                     ))}
