@@ -59,8 +59,8 @@ export function Import() {
   const read = useCallback(async (get: () => Promise<Confirmation>, files: File[] = []) => {
     setBusy(true); setProgress(0); setError(null)
     try {
-      const { text, links } = await get()
-      const p = parseBooking(text, todayISO(), links)
+      const { text, links, blocks } = await get()
+      const p = parseBooking(text, todayISO(), links, blocks)
       const score = [p.start_date, p.end_date, p.reference, p.total].filter(Boolean).length
       if (score < 2 && !p.cancelled) throw new Error("We couldn't find a booking in that. Make sure the dates show, and add more than one screenshot if the details are spread out.")
       let cost: number | undefined, dueAmount: number | null = null, converted: string | null = null
@@ -104,9 +104,10 @@ export function Import() {
   }, [shared, setParams, read, readAll])
 
   const matches = review ? findMatches(review.parsed, bookings) : null
-  // A sole planned stay over these nights is almost always the one that was just booked.
+  // A sole planned stay is almost always the one just booked, if this covers most of its nights.
   const planned = matches?.planned ?? []
-  const auto = matches?.same?.id ?? (planned.length === 1 ? planned[0]!.id : null)
+  const covers = (b: Booking) => overlap(review!.parsed.start_date!, review!.parsed.end_date!, b.start_date, b.end_date!) >= 0.8 * overlap(b.start_date, b.end_date!, b.start_date, b.end_date!)
+  const auto = matches?.same?.id ?? (planned.length === 1 && covers(planned[0]!) ? planned[0]!.id : null)
   const replacing = bookings.find((b) => b.id === (picked.current ? target : auto))
   const choose = (id: string | null) => { picked.current = true; setTarget(id); setReview((r) => r && { ...r }) }
 
@@ -132,12 +133,12 @@ export function Import() {
         <p className="mt-2 text-sm text-muted">Take a screenshot of the booking in the Airbnb or Booking.com app. We read the dates, price and reference, and you check them before anything is saved.</p></div>
 
       <div className="card space-y-3">
-        <label className={`btn-primary w-full cursor-pointer py-4 text-base has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink ${busy ? 'pointer-events-none opacity-60' : ''}`}><ImageUp size={18} />{busy ? 'Reading…' : 'Choose screenshots'}
+        <label className={`btn-primary w-full cursor-pointer py-4 text-base has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink ${busy ? 'pointer-events-none opacity-60' : ''}`}><ImageUp size={18} />{busy ? 'Reading…' : 'Choose screenshots or a PDF'}
           <input type="file" multiple className="sr-only" disabled={busy} accept="image/*,application/pdf"
             onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; if (f.length) readAll(f) }} />
         </label>
         {busy && <div role="status"><Bar value={progress} max={1} /><p className="mt-1.5 text-xs text-muted">Reading it on your device. The first time takes a little longer.</p></div>}
-        <p className="text-center text-xs text-muted">Pick several at once if the details don't fit on one screen. PDFs work too.</p>
+        <p className="text-center text-xs text-muted">Pick several at once if the details don't fit on one screen.</p>
         <ErrorText error={error} />
         {error && <button type="button" className="text-sm font-semibold underline" onClick={() => setBlank(true)}>Fill it in myself</button>}
       </div>
