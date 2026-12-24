@@ -38,6 +38,7 @@ export const HORIZON_DAYS = 330
 const byCode = new Map<string, AirportRow>(AIRPORTS.map((a) => [a[0], a]))
 export const airportLabel = (code: string) => { const a = byCode.get(code); return !a ? code : a[2].toLowerCase().startsWith(a[1].toLowerCase()) ? a[2] : `${a[1]} ${a[2]}` }
 export const airportTown = (code: string) => byCode.get(code)?.[1] ?? code
+export const airportCountry = (code: string) => { const c = byCode.get(code)?.[3]; return c ? new Intl.DisplayNames(['en-GB'], { type: 'region' }).of(c) ?? c : code }
 export const isAirport = (code: string) => byCode.has(code)
 
 // Places that aren't named after their airport. First match wins; the first airport listed is the main one.
@@ -83,14 +84,15 @@ function km(a: AirportRow, b: AirportRow) {
   return 12742 * Math.asin(Math.sqrt(h))
 }
 
-export type Hop = 'fly' | 'drive' | 'none'
+export type Hop = 'fly' | 'domestic'
 
-/** Whether the move between two sets of airports is a flight, a likely drive, or no distance at all. */
+/**
+ * Lis and Kie don't fly within a country, so a move inside one needs no flight. The exception is a
+ * distance nobody would drive, such as Hawaii to South Carolina.
+ */
 export function hopType(from: string[], to: string[]): Hop {
   const a = byCode.get(from[0] ?? ''), b = byCode.get(to[0] ?? '')
-  if (!a || !b) return 'fly'
-  if (a[0] === b[0]) return 'none'
-  return a[3] === b[3] && km(a, b) < 450 ? 'drive' : 'fly'
+  return a && b && a[3] === b[3] && km(a, b) < 2500 ? 'domestic' : 'fly'
 }
 
 /** The stop before this one: there's no home base, so that's simply the trip that starts before it. */
