@@ -278,6 +278,7 @@ function Warnings({ o, minLayover }: { o: FlightOption; minLayover: number }) {
 
 function OptionCard({ o, adults, badges, minLayover, added, onChoose }: { o: FlightOption; adults: number; badges: Badge[]; minLayover: number; added: boolean; onChoose: () => void }) {
   const first = o.legs[0]!, last = o.legs.at(-1)!, pitch = pitchOf(o), over = daysOver(o)
+  const [noLogo, setNoLogo] = useState(false)
   return (
     <li className={`rounded-2xl border p-4 transition hover:shadow-md ${badges.includes('Best for you') ? 'border-ink' : 'border-line'}`}>
       {(badges.length > 0 || added) && <div className="mb-3 flex flex-wrap gap-1.5">
@@ -285,7 +286,7 @@ function OptionCard({ o, adults, badges, minLayover, added, onChoose }: { o: Fli
         {added && <span className="chip bg-teal-tint text-teal"><Check size={12} className="mr-1" />In your itinerary</span>}
       </div>}
       <div className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-3 sm:grid-cols-[auto_1fr_auto]">
-        {first.logo ? <img src={first.logo} alt="" referrerPolicy="no-referrer" className="h-9 w-9 object-contain" /> : <Plane size={24} className="text-muted" />}
+        {first.logo && !noLogo ? <img src={first.logo} onError={() => setNoLogo(true)} alt="" referrerPolicy="no-referrer" className="h-9 w-9 object-contain" /> : <Plane size={24} className="text-muted" />}
         <div className="min-w-0 space-y-0.5">
           <p className="text-lg font-bold tabular-nums">{clock(first.dep)} <span className="font-normal text-muted">{first.from}</span> – {clock(last.arr)}{over > 0 && <sup className="ml-0.5 text-xs font-semibold text-muted">+{over}</sup>} <span className="font-normal text-muted">{last.to}</span></p>
           <p className="text-sm"><span className={isDirect(o) ? 'font-semibold text-teal' : 'font-semibold'}>{stopText(o)}</span> · {hm(o.mins)}</p>
