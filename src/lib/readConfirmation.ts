@@ -2,7 +2,12 @@
 // Screenshots are read on the device itself, so nothing is sent anywhere.
 import { cleanText, type PageLink } from './parseBooking'
 
-export interface Confirmation { text: string; links: PageLink[] }
+export interface Confirmation {
+  text: string
+  links: PageLink[]
+  /** A PDF's text again, one entry per block, with side-by-side columns kept apart. */
+  blocks?: string[]
+}
 
 const BLOCKS = 'address,article,blockquote,div,footer,h1,h2,h3,h4,h5,h6,header,li,p,section,table,td,th,tr'
 
@@ -17,30 +22,60 @@ export function readHtml(html: string): Confirmation {
   return { text: cleanText(doc.body.textContent ?? ''), links }
 }
 
+interface Piece { x: number; y: number; w: number; h: number; s: string }
+
+/** Pieces back into lines: same height on the page, left to right. */
+function toLines(pieces: Piece[]): string {
+  const rows: { y: number; parts: Piece[] }[] = []
+  for (const p of pieces) {
+    const row = rows.find((r) => Math.abs(r.y - p.y) < 3)
+    if (row) row.parts.push(p)
+    else rows.push({ y: p.y, parts: [p] })
+  }
+  return rows.sort((a, b) => b.y - a.y).map((r) => r.parts.sort((a, b) => a.x - b.x).map((p) => p.s).join(' ')).join('\n')
+}
+
+/** Splits a page at its clear gaps, columns first, so a hotel's address isn't mixed up with the dates beside it. */
+function toBlocks(pieces: Piece[]): string[] {
+  const split = (start: (p: Piece) => number, size: (p: Piece) => number, min: number): Piece[][] => {
+    const sorted = [...pieces].sort((a, b) => start(a) - start(b))
+    const groups: Piece[][] = []
+    let end = -Infinity
+    for (const p of sorted) {
+      if (start(p) - end > min) groups.push([])
+      groups.at(-1)!.push(p)
+      end = Math.max(end, start(p) + size(p))
+    }
+    return groups
+  }
+  const columns = split((p) => p.x, (p) => p.w, 14)
+  if (columns.length > 1) return columns.flatMap(toBlocks)
+  const bands = split((p) => p.y, (p) => p.h, 10).reverse()
+  return bands.length > 1 ? bands.flatMap(toBlocks) : [toLines(pieces)]
+}
+
 async function readPdf(file: File): Promise<Confirmation> {
-  const pdfjs = await import('pdfjs-dist')
-  pdfjs.GlobalWorkerOptions.workerSrc = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default
+  // The legacy build also runs on phones whose browser is a few versions behind.
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  pdfjs.GlobalWorkerOptions.workerSrc = (await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')).default
   const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) })
   const pdf = await task.promise
   const lines: string[] = []
+  const blocks: string[] = []
   const links: PageLink[] = []
   for (let n = 1; n <= Math.min(pdf.numPages, 10); n++) {
     const page = await pdf.getPage(n)
-    // Put the pieces back into lines: same height on the page, left to right.
-    const rows: { y: number; parts: { x: number; s: string }[] }[] = []
-    for (const it of (await page.getTextContent()).items) {
-      if (!('str' in it) || !it.str.trim()) continue
-      const x = it.transform[4] as number, y = it.transform[5] as number
-      const row = rows.find((r) => Math.abs(r.y - y) < 3)
-      if (row) row.parts.push({ x, s: it.str })
-      else rows.push({ y, parts: [{ x, s: it.str }] })
-    }
-    rows.sort((a, b) => b.y - a.y)
-    lines.push(...rows.map((r) => r.parts.sort((a, b) => a.x - b.x).map((p) => p.s).join(' ')))
+    const pieces = (await page.getTextContent()).items.flatMap((it): Piece[] => 'str' in it && it.str.trim()
+      ? [{ x: it.transform[4] as number, y: it.transform[5] as number, w: it.width, h: it.height, s: it.str }] : [])
+    lines.push(toLines(pieces))
+    if (pieces.length) blocks.push(...toBlocks(pieces))
     for (const a of await page.getAnnotations()) if (a.url) links.push({ href: a.url, text: '' })
   }
   await task.destroy()
-  return { text: cleanText(lines.join('\n')), links }
+  const text = cleanText(lines.join('\n'))
+  // Booking.com leaves the confirmation number out of its printout, but names the file after it.
+  const named = file.name.match(/(?:confirmation|booking|reservation)\D{0,5}(\d{9,11})(?!\d)/i)?.[1]
+  return { text: named && text.length >= 40 ? `${text}\nConfirmation number: ${named}` : text, links, blocks: blocks.map(cleanText) }
 }
 
 /** Grey, dark text on a light ground, and big enough to read: what the text reader does best with. */

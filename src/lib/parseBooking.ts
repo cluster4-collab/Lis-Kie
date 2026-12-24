@@ -195,6 +195,18 @@ function findTitle(text: string, provider: ParsedBooking['provider']): string | 
   return usable(line(named)) ?? above(labels[0]!) ?? above(labels[1]!)
 }
 
+/** In a PDF the name is everything above "Address" in its block, often over several lines. */
+function titleAbove(blocks: string[]): string | null {
+  for (const b of blocks) {
+    const above = b.split(/^address\b/im)
+    if (above.length < 2) continue
+    // Leave out the name repeated in the local script, as in "Hotel (ホテル)".
+    const name = line(above[0]!.replace(/\([^)]*[^\u0000-\u024f\u2000-\u206f][^)]*\)/g, ''))
+    if (name && name.length > 2 && name.length < 120) return name
+  }
+  return null
+}
+
 function findAddress(text: string): string | null {
   const m = text.match(/(?:^|\n)\s*(?:address|location)\s*:?[ \t]*\n?((?:[^\n]+\n?){1,3})/i)
   if (!m) return null
@@ -227,7 +239,7 @@ function findLink(text: string, links: PageLink[]): { link: string; label: strin
 export const cleanText = (s: string) => s.replace(/\r\n?/g, '\n').replace(/[\u00a0\u202f\u2007\u2009]/g, ' ').replace(/[\u200b-\u200f\u2060\ufeff\u00ad\u034f]/g, '')
   .split('\n').map((l) => l.replace(/^\s*>+ ?/, '').replace(/[ \t]+/g, ' ').trim()).filter(Boolean).join('\n')
 
-export function parseBooking(raw: string, today: string, links: PageLink[] = []): ParsedBooking {
+export function parseBooking(raw: string, today: string, links: PageLink[] = [], blocks: string[] = []): ParsedBooking {
   const text = cleanText(raw)
   const count = (re: RegExp) => (text.match(re) ?? []).length
   const hrefs = links.map((l) => l.href).join(' ')
@@ -241,7 +253,8 @@ export function parseBooking(raw: string, today: string, links: PageLink[] = [])
   const cancelled = /\b(?:reservation|booking|trip|stay)\b[^\n.]{0,60}\b(?:is|was|has been|been|successfully) cancell?ed\b|^(?:subject: *)?(?:fwd?: *)?(?:cancell?ed|cancellation confirmed)\b/im.test(text)
 
   // Dates
-  const stay = findStay(text)
+  const apart = blocks.join('\n')
+  const stay = findStay(apart) ?? findStay(text)
   const start_date = stay ? resolve(stay.start, today) : null
   let end_date = stay?.end && start_date ? resolve(stay.end, start_date) : null
   const start_time = stay?.startTime ?? null, end_time = stay?.endTime ?? null
@@ -281,17 +294,20 @@ export function parseBooking(raw: string, today: string, links: PageLink[] = [])
 
   // Everything else
   const found = findLink(text, links)
-  const title = (provider === 'booking' ? found?.label ?? null : null) ?? findTitle(text, provider) ?? found?.label ?? null
-  const address = findAddress(text)
-  const phone = text.match(/\b(?:phone|telephone|tel)\b[^\n+\d]{0,12}\n?(\+?\d[\d ()-]{7,17}\d)/i)?.[1] ?? null
+  const title = titleAbove(blocks) ?? (provider === 'booking' ? found?.label ?? null : null) ?? findTitle(text, provider) ?? found?.label ?? null
+  const address = findAddress(apart) ?? findAddress(text)
+  const phoneIn = (t: string) => t.match(/\b(?:phone|telephone|tel)\b[^\n+\d]{0,12}\n?(\+?\d[\d ()-]{7,17}\d)/i)?.[1]
+  const phone = phoneIn(apart) ?? phoneIn(text) ?? null
   const host = text.match(/\bhosted by ([^\n,.·|]{2,40})/i)?.[1]
   const adults = text.match(/\b(\d{1,2}) (guests?|adults?)\b/i)
-  const cancel = text.split(/\n|(?<=[a-z\]])\. (?=[A-Z])/).find((l) => l.length < 260 && /free cancellation|cancel (?:for free|before|by|until)|non-?refundable|cancellation is free/i.test(l))
+  const rooms = [...text.matchAll(/\bnumber of guests:? *(\d{1,2}) (guests?|adults?)/gi)]
+  const party = rooms.length > 1 ? `${rooms.length} rooms · ${rooms.reduce((n, r) => n + +r[1]!, 0)} ${rooms[0]![2]!.toLowerCase()}` : adults && `${adults[1]} ${adults[2]!.toLowerCase()}`
+  const cancel = apart.replace(/\n/g, ' ').match(/(?:you (?:may|can) )?cancel free of charge[^.]*/i)?.[0] ?? text.split(/\n|(?<=[a-z\]])\. (?=[A-Z])/).find((l) => l.length < 260 && /free cancellation|cancel (?:for free|before|by|until)|non-?refundable|cancellation is free/i.test(l))
 
   return {
     provider, cancelled, title, reference, start_date, start_time, end_date, end_time, total, status, payment_known: settled || !!due_date || !!due,
     due_date: settled ? null : due_date, due: settled ? null : due, link: found?.link ?? null,
-    details: [host && `Hosted by ${line(host)}`, adults && `${adults[1]} ${adults[2]!.toLowerCase()}`].filter(Boolean).join(' · ') || null,
+    details: [host && `Hosted by ${line(host)}`, party].filter(Boolean).join(' · ') || null,
     directions: address, access_info: phone ? `Phone ${phone}` : null,
     notes: [cancel && `Cancellation: ${line(cancel)!.replace(/^cancellation(?: policy)?:? /i, '')}`, pin && `Booking.com PIN ${pin}`].filter(Boolean).join('\n') || null,
   }
